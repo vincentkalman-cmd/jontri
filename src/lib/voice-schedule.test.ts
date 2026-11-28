@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
   defaultSchedule, validateSchedule, readSchedule, aiShouldAnswer, scheduleSummary,
-  appendHistory, loopsToBusinessLine, toE164Us, DAYS,
+  appendHistory, loopsToBusinessLine, toE164Us, DAYS, routingNeeded,
 } from "./voice-schedule.ts";
 
 const base = defaultSchedule("America/Denver", "+17205550100");
@@ -112,4 +112,12 @@ test("loop warning when off-hours number is the business line", () => {
   assert.equal(loopsToBusinessLine("+17205550100", "(720) 555-0100"), true);
   assert.equal(loopsToBusinessLine("+13035550100", "(720) 555-0100"), false);
   assert.equal(loopsToBusinessLine("", "(720) 555-0100"), false);
+});
+
+test("routing is only needed once the client has both a phone number and an assistant", () => {
+  assert.equal(routingNeeded({}), null);
+  assert.equal(routingNeeded({ assistantId: "a" }), null);
+  assert.equal(routingNeeded({ phoneNumberId: "p" }), null);
+  assert.deepEqual(routingNeeded({ phoneNumberId: "p", assistantId: "a" }), { phoneNumberId: "p", assistantId: "a" });
+  assert.equal(routingNeeded({ phoneNumberId: 5, assistantId: "a" }), null);
 });

@@ -153,6 +153,11 @@ export function appendHistory(history: HistoryEntry[], entry: HistoryEntry): His
   return [entry, ...history].slice(0, HISTORY_MAX);
 }
 
+export function routingNeeded(voice: Record<string, unknown>): { phoneNumberId: string; assistantId: string } | null {
+  const p = voice.phoneNumberId, a = voice.assistantId;
+  return typeof p === "string" && p && typeof a === "string" && a ? { phoneNumberId: p, assistantId: a } : null;
+}
+
 export function loopsToBusinessLine(offHoursNumber: string, businessPhone: string): boolean {
   const a = toE164Us(offHoursNumber || "");
   const b = toE164Us(businessPhone || "");

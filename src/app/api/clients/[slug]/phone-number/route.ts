@@ -2,6 +2,8 @@ import { NextRequest, NextResponse } from "next/server";
 import { getSupabaseAdmin } from "@/lib/supabase";
 import { resolveVapiKey, buyPhoneNumber, getPhoneNumber, phoneNumberPlan, pickAreaCode, areaCodeSuggestions } from "@/lib/vapi";
 import { toggleChecklistItem, type ChecklistItem } from "@/lib/lifecycle";
+import { readSchedule } from "@/lib/voice-schedule";
+import { applyScheduleRouting } from "@/lib/schedule-store";
 
 async function saveNumber(slug: string, id: string, number: string, boughtAt?: string) {
   // Re-read just before writing so other config changes made meanwhile are kept.
@@ -59,5 +61,14 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
     return NextResponse.json({ error: `Vapi created number ${r.number || r.id} (id ${r.id}) but saving failed: ${saveError.message}. Don't buy again — add it in Supabase or retry.` }, { status: 500 });
   }
   await tickNumberItem(slug);
+  // A schedule saved before the number existed takes effect now (buying attaches the assistant directly).
+  if (plan.action === "buy") {
+    const schedule = readSchedule(voice.schedule);
+    if (schedule && schedule.mode !== "always") {
+      const origin = process.env.NEXT_PUBLIC_SITE_URL || request.nextUrl.origin;
+      const routed = await applyScheduleRouting(slug, { ...voice, phoneNumberId: r.id }, schedule, origin);
+      if (!routed.ok) console.error(`phone-number: schedule routing failed for ${slug}:`, routed.error);
+    }
+  }
   return NextResponse.json({ phoneNumber: r.number || "Vapi is still assigning the number. Click again in a minute.", activating: plan.action === "buy" });
 }
