@@ -165,3 +165,13 @@ export async function uniqueSlug(base: string, exists: (slug: string) => Promise
   }
   return `${root}-${Date.now()}`;
 }
+
+/** Real people take well over 5s to fill the 4-step form; bots fill hidden fields or post directly. */
+export const MIN_FORM_MS = 5_000;
+
+export function looksLikeBot(raw: unknown): boolean {
+  if (!raw || typeof raw !== "object") return true;
+  const r = raw as Record<string, unknown>;
+  if (typeof r.companyFax === "string" && r.companyFax.trim() !== "") return true;
+  return typeof r.formMs !== "number" || !Number.isFinite(r.formMs) || r.formMs < MIN_FORM_MS;
+}

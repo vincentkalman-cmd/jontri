@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { LuCheck, LuArrowRight, LuArrowLeft } from "react-icons/lu";
 import { TIERS, getTierServices } from "@/lib/tiers";
 import { TERMS, TERMS_VERSION } from "@/lib/terms";
@@ -38,6 +38,12 @@ export function OnboardingForm() {
   const [error, setError] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [done, setDone] = useState<{ portalUrl: string; stage: string } | null>(null);
+  // Spam trap: when the form opened, and a hidden field only bots fill in.
+  const openedAt = useRef(0);
+  const trapRef = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    openedAt.current = Date.now();
+  }, []);
 
   const services = packageId && packageId !== "custom" ? getTierServices(packageId) : [];
   const fields = detailFieldsFor(services);
@@ -79,7 +85,11 @@ export function OnboardingForm() {
       const res = await fetch("/api/onboarding", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ ...biz, packageId, details, acceptName, agreed, termsVersion: TERMS_VERSION }),
+        body: JSON.stringify({
+          ...biz, packageId, details, acceptName, agreed, termsVersion: TERMS_VERSION,
+          companyFax: trapRef.current?.value || "",
+          formMs: Date.now() - openedAt.current,
+        }),
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) {
@@ -123,6 +133,10 @@ export function OnboardingForm() {
 
   return (
     <form onSubmit={submit} noValidate>
+      <div aria-hidden="true" style={{ position: "absolute", left: "-10000px", width: 1, height: 1, overflow: "hidden" }}>
+        <label htmlFor="ob-company-fax">Company fax</label>
+        <input id="ob-company-fax" ref={trapRef} type="text" name="companyFax" tabIndex={-1} autoComplete="off" defaultValue="" />
+      </div>
       <ol className="flex items-center justify-center gap-2 mb-8" aria-label="Sign-up steps">
         {STEPS.map((label, i) => (
           <li key={label} className="flex items-center gap-2">

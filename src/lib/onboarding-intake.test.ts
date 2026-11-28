@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { validateIntake, detailFieldsFor, buildServiceConfigs, slugify, uniqueSlug } from "./onboarding-intake.ts";
+import { validateIntake, detailFieldsFor, buildServiceConfigs, slugify, uniqueSlug, looksLikeBot } from "./onboarding-intake.ts";
 
 const good = {
   contactName: "Dana Reyes",
@@ -71,4 +71,14 @@ test("slugs: existing names get a numeric suffix", async () => {
   assert.equal(await uniqueSlug("acme", async (s) => taken.has(s)), "acme-3");
   assert.equal(await uniqueSlug("fresh", async () => false), "fresh");
   assert.equal(await uniqueSlug("", async () => false), "client");
+});
+
+test("bot check: hidden field filled or form finished too fast", () => {
+  const human = { ...good, companyFax: "", formMs: 95_000 };
+  assert.equal(looksLikeBot(human), false);
+  assert.equal(looksLikeBot({ ...human, companyFax: "555-0100" }), true, "hidden field filled");
+  assert.equal(looksLikeBot({ ...human, formMs: 1200 }), true, "too fast");
+  assert.equal(looksLikeBot({ ...human, formMs: undefined }), true, "posted without the form");
+  assert.equal(looksLikeBot({ ...human, formMs: "90000" }), true, "not a number");
+  assert.equal(looksLikeBot(null), true);
 });

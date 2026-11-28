@@ -5,7 +5,7 @@ import { sendMail } from "@/lib/mailer";
 import { BOOKING_URL } from "@/lib/constants";
 import { getTier, getTierServices } from "@/lib/tiers";
 import { TERMS_VERSION } from "@/lib/terms";
-import { validateIntake, buildServiceConfigs, slugify, uniqueSlug } from "@/lib/onboarding-intake";
+import { validateIntake, buildServiceConfigs, slugify, uniqueSlug, looksLikeBot } from "@/lib/onboarding-intake";
 import { newPortalToken, portalUrl, buildChecklist, clientNeeds, STAGE_LABELS, type Stage } from "@/lib/lifecycle";
 import { ownerNewSignupEmail, clientWelcomeEmail } from "@/lib/lifecycle-emails";
 
@@ -15,6 +15,11 @@ export async function POST(request: NextRequest) {
   if (limited) return limited;
 
   const raw = await request.json().catch(() => null);
+  if (looksLikeBot(raw)) {
+    // Look successful so bots don't learn to adapt; nothing is saved or emailed.
+    console.warn("onboarding: dropped likely bot sign-up");
+    return NextResponse.json({ portalUrl: process.env.NEXT_PUBLIC_SITE_URL || request.nextUrl.origin, stage: "kickoff" });
+  }
   const v = validateIntake(raw, TERMS_VERSION);
   if (!v.ok) return NextResponse.json({ error: v.error }, { status: 400 });
   const d = v.data;
