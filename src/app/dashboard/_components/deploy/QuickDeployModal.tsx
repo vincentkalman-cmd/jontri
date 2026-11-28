@@ -127,7 +127,7 @@ export default function QuickDeployModal({ onClose, onDeployed }: QuickDeployMod
             service: "chatbot",
             serviceConfig: {
               ...baseConfig,
-              primaryColor: form.brandColor || "#3B82F6",
+              primaryColor: form.brandColor || "#35e0c2",
               leadEmail: form.contactEmail || "",
             },
           }),
@@ -149,7 +149,7 @@ export default function QuickDeployModal({ onClose, onDeployed }: QuickDeployMod
             service: "website",
             serviceConfig: {
               ...baseConfig,
-              brandColor: form.brandColor || "#3B82F6",
+              brandColor: form.brandColor || "#35e0c2",
               domain: form.domain || "",
             },
           }),
@@ -438,7 +438,7 @@ export default function QuickDeployModal({ onClose, onDeployed }: QuickDeployMod
                       value={form.brandColor || ""}
                       onChange={(e) => setForm((p) => ({ ...p, brandColor: e.target.value }))}
                       className={inputClasses}
-                      placeholder="#3B82F6"
+                      placeholder="#35e0c2"
                     />
                   </div>
                   <div>

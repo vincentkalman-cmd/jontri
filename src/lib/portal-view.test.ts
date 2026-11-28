@@ -42,7 +42,7 @@ test("bad stored values are ignored, not echoed", () => {
     "s",
     "https://jontri.com",
   );
-  assert.match(v.chatbot.embedCode || "", /color=%233B82F6/);
+  assert.match(v.chatbot.embedCode || "", /color=%2335e0c2/);
   assert.equal(v["voice-agent"].phoneNumber, undefined);
 });
 

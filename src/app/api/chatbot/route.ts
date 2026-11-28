@@ -2,8 +2,8 @@ import { NextRequest, NextResponse } from "next/server";
 
 export async function GET(request: NextRequest) {
   const slug = request.nextUrl.searchParams.get("client");
-  const rawColor = request.nextUrl.searchParams.get("color") || "#3B82F6";
-  const color = /^#[0-9A-Fa-f]{3,8}$/.test(rawColor) ? rawColor : "#3B82F6";
+  const rawColor = request.nextUrl.searchParams.get("color") || "#35e0c2";
+  const color = /^#[0-9A-Fa-f]{3,8}$/.test(rawColor) ? rawColor : "#35e0c2";
   const host = request.nextUrl.origin;
 
   // If ?frame=1, serve the iframe inner HTML

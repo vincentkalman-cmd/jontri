@@ -42,7 +42,7 @@ export function buildServiceViews(
       v.phoneNumber = str(cfg.phoneNumber, 40);
     }
     if (key === "chatbot") {
-      const color = typeof cfg.primaryColor === "string" && /^#[0-9a-fA-F]{3,8}$/.test(cfg.primaryColor) ? cfg.primaryColor : "#3B82F6";
+      const color = typeof cfg.primaryColor === "string" && /^#[0-9a-fA-F]{3,8}$/.test(cfg.primaryColor) ? cfg.primaryColor : "#35e0c2";
       v.embedCode = `<script src="${origin}/api/chatbot?client=${encodeURIComponent(slug)}&color=${encodeURIComponent(color)}"></script>`;
     }
     if (key === "seo-audit") {

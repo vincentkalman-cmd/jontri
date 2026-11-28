@@ -43,7 +43,7 @@ export function isAutoService(service: string): boolean {
 }
 
 export function chatbotEmbedCode(origin: string, slug: string, color?: string): string {
-  const c = /^#[0-9a-fA-F]{3,8}$/.test(color || "") ? (color as string) : "#3B82F6";
+  const c = /^#[0-9a-fA-F]{3,8}$/.test(color || "") ? (color as string) : "#35e0c2";
   return `<script src="${origin}/api/chatbot?client=${encodeURIComponent(slug)}&color=${encodeURIComponent(c)}"></script>`;
 }
 

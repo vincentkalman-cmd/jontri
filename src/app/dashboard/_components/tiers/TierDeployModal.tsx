@@ -104,11 +104,11 @@ export function TierDeployModal({ tier, onClose, onDeployed }: TierDeployModalPr
           serviceConfig.transferNumber = form.transferNumber || "";
         }
         if (key === "chatbot") {
-          serviceConfig.primaryColor = form.brandColor || "#3B82F6";
+          serviceConfig.primaryColor = form.brandColor || "#35e0c2";
           serviceConfig.leadEmail = form.contactEmail || "";
         }
         if (key === "website") {
-          serviceConfig.brandColor = form.brandColor || "#3B82F6";
+          serviceConfig.brandColor = form.brandColor || "#35e0c2";
           serviceConfig.domain = form.domain || "";
         }
         if (key === "seo-audit") {
@@ -466,7 +466,7 @@ export function TierDeployModal({ tier, onClose, onDeployed }: TierDeployModalPr
                         }))
                       }
                       className={inputClasses}
-                      placeholder="#3B82F6"
+                      placeholder="#35e0c2"
                     />
                   </div>
                   <div>
