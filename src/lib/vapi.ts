@@ -167,3 +167,36 @@ export function areaCodeSuggestions(error: string): string[] {
   const hint = /Try one of ([\d,\s]+)/i.exec(error || "")?.[1] || "";
   return hint.split(/[,\s]+/).filter((c) => /^\d{3}$/.test(c)).slice(0, 5);
 }
+
+/** Where Vapi asks "who answers?" for a scheduled number. `a` lets us fail open without the database. */
+export function inboundServerUrl(origin: string, slug: string, assistantId: string): string {
+  return `${origin.replace(/\/+$/, "")}/api/vapi/inbound?c=${encodeURIComponent(slug)}&a=${encodeURIComponent(assistantId)}`;
+}
+
+/** PATCH body for /phone-number/{id}: 24/7 answers directly; schedules route each call through jontri.com. */
+export function phoneRoutingPatch(mode: "always" | "closed" | "custom", assistantId: string, serverUrl: string, secret: string): Record<string, unknown> {
+  if (mode === "always") return { assistantId, server: null };
+  return { assistantId: null, server: { url: serverUrl, timeoutSeconds: 5, headers: { "x-jontri-secret": secret } } };
+}
+
+export async function applyPhoneRouting(apiKey: string, phoneNumberId: string, patch: Record<string, unknown>): Promise<{ ok: true } | { ok: false; error: string }> {
+  try {
+    const res = await fetch(`${VAPI_BASE}/phone-number/${encodeURIComponent(phoneNumberId)}`, {
+      method: "PATCH",
+      headers: { Authorization: `Bearer ${apiKey}`, "Content-Type": "application/json" },
+      body: JSON.stringify(patch),
+    });
+    if (res.ok) return { ok: true };
+    const data = await res.json().catch(() => ({}));
+    const msg = Array.isArray(data.message) ? data.message.join("; ") : data.message || data.error || `HTTP ${res.status}`;
+    return { ok: false, error: String(msg) };
+  } catch (e) {
+    return { ok: false, error: e instanceof Error ? e.message : "Network error" };
+  }
+}
+
+/** Reply to Vapi's assistant-request: the AI answers, or the call goes to the off-hours number. */
+export function inboundReply(answer: boolean, assistantId: string, offHoursNumber: string): Record<string, unknown> {
+  if (answer || !offHoursNumber) return { assistantId };
+  return { destination: { type: "number", number: offHoursNumber } };
+}

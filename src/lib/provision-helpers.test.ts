@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { buildVoicePrompt, buildAssistantPayload, buyPhoneNumber, resolveVapiKey, phoneNumberPlan, getPhoneNumber, pickAreaCode, areaCodeSuggestions } from "./vapi.ts";
+import { buildVoicePrompt, buildAssistantPayload, buyPhoneNumber, resolveVapiKey, phoneNumberPlan, getPhoneNumber, pickAreaCode, areaCodeSuggestions, inboundServerUrl, phoneRoutingPatch, applyPhoneRouting, inboundReply } from "./vapi.ts";
 
 test("voice prompt includes business facts and honesty rule", () => {
   const p = buildVoicePrompt({
@@ -120,4 +120,47 @@ test("area code suggestions are read from Vapi's 'not available' hint", () => {
   assert.deepEqual(areaCodeSuggestions("This area code is currently not available. Hint: Try one of 708, 734, 804."), ["708", "734", "804"]);
   assert.deepEqual(areaCodeSuggestions("Something else went wrong"), []);
   assert.deepEqual(areaCodeSuggestions("not available. Hint: Try one of 70, 7345"), [], "only 3-digit codes");
+});
+
+test("inbound server URL carries slug and assistant for fail-open", () => {
+  assert.equal(
+    inboundServerUrl("https://jontri.com/", "haul-hero", "asst_1"),
+    "https://jontri.com/api/vapi/inbound?c=haul-hero&a=asst_1",
+  );
+});
+
+test("phone routing: 24/7 re-attaches the assistant; schedules detach it and point at our server", () => {
+  const always = phoneRoutingPatch("always", "asst_1", "https://x/api/vapi/inbound?c=a&a=asst_1", "sek");
+  assert.equal(always.assistantId, "asst_1");
+  assert.equal(always.server, null);
+  for (const mode of ["closed", "custom"] as const) {
+    const p = phoneRoutingPatch(mode, "asst_1", "https://x/api/vapi/inbound?c=a&a=asst_1", "sek") as { assistantId: unknown; server: { url: string; headers: Record<string, string> } };
+    assert.equal(p.assistantId, null);
+    assert.equal(p.server.url, "https://x/api/vapi/inbound?c=a&a=asst_1");
+    assert.equal(p.server.headers["x-jontri-secret"], "sek");
+  }
+});
+
+test("applyPhoneRouting PATCHes the number and reports Vapi errors", async () => {
+  const orig = globalThis.fetch;
+  let seen: { url: string; method: string; body: unknown } | null = null;
+  globalThis.fetch = (async (url: string, init: RequestInit) => {
+    seen = { url, method: String(init.method), body: JSON.parse(String(init.body)) };
+    return new Response("{}", { status: 200 });
+  }) as typeof fetch;
+  try {
+    assert.deepEqual(await applyPhoneRouting("key", "pn_1", { assistantId: "a" }), { ok: true });
+    assert.equal(seen!.url, "https://api.vapi.ai/phone-number/pn_1");
+    assert.equal(seen!.method, "PATCH");
+    globalThis.fetch = (async () => new Response(JSON.stringify({ message: "bad server" }), { status: 400 })) as typeof fetch;
+    assert.deepEqual(await applyPhoneRouting("key", "pn_1", {}), { ok: false, error: "bad server" });
+  } finally {
+    globalThis.fetch = orig;
+  }
+});
+
+test("inbound reply: AI answers, or the call is transferred to the off-hours number", () => {
+  assert.deepEqual(inboundReply(true, "asst_1", "+17205550100"), { assistantId: "asst_1" });
+  assert.deepEqual(inboundReply(false, "asst_1", "+17205550100"), { destination: { type: "number", number: "+17205550100" } });
+  assert.deepEqual(inboundReply(false, "asst_1", ""), { assistantId: "asst_1" }, "no number -> AI answers");
 });
