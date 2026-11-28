@@ -4,7 +4,7 @@ const VAPI_BASE = "https://api.vapi.ai";
 
 // Vapi's supported LLM list changes over time; override in env without a code change.
 const VAPI_LLM_PROVIDER = process.env.VAPI_LLM_PROVIDER || "anthropic";
-const VAPI_LLM_MODEL = process.env.VAPI_LLM_MODEL || "claude-sonnet-4-20250514";
+const VAPI_LLM_MODEL = process.env.VAPI_LLM_MODEL || "claude-sonnet-4-6";
 const VAPI_VOICE_ID = process.env.VAPI_VOICE_ID || "21m00Tcm4TlvDq8ikWAM";
 
 export interface VoiceAgentInput {

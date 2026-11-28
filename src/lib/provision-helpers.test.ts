@@ -92,3 +92,9 @@ test("getPhoneNumber reads the number Vapi assigned later", async () => {
     globalThis.fetch = realFetch;
   }
 });
+
+test("assistant payload uses a model Vapi still accepts (sonnet 4 was retired 2026-06-15)", () => {
+  const p = buildAssistantPayload({ businessName: "A", clientSlug: "x" }) as { model: { provider: string; model: string } };
+  assert.equal(p.model.provider, "anthropic");
+  assert.equal(p.model.model, "claude-sonnet-4-6");
+});

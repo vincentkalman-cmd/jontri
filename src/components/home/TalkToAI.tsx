@@ -2,7 +2,7 @@
 
 import { useSyncExternalStore } from "react";
 
-type CallState = "idle" | "connecting" | "live" | "error";
+type CallState = "idle" | "connecting" | "live" | "error" | "mic";
 
 const PUBLIC_KEY = process.env.NEXT_PUBLIC_VAPI_PUBLIC_KEY;
 const ASSISTANT_ID = process.env.NEXT_PUBLIC_VAPI_DEMO_ASSISTANT_ID;
@@ -18,6 +18,18 @@ const set = (s: CallState) => {
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 let vapi: any = null;
 
+/** Show "Mic blocked" only when the browser really denied the microphone; anything else is a connection problem. */
+async function fail(err: unknown) {
+  console.error("Voice demo error:", err);
+  let denied = false;
+  try {
+    denied = (await navigator.permissions.query({ name: "microphone" as PermissionName })).state === "denied";
+  } catch {
+    // Permissions API unavailable (some Safari versions): fall back to the generic message.
+  }
+  set(denied ? "mic" : "error");
+}
+
 async function toggleCall() {
   if (state === "live" || state === "connecting") {
     vapi?.stop();
@@ -31,11 +43,11 @@ async function toggleCall() {
       vapi = new Vapi(PUBLIC_KEY!);
       vapi.on("call-start", () => set("live"));
       vapi.on("call-end", () => set("idle"));
-      vapi.on("error", () => set("error"));
+      vapi.on("error", (e: unknown) => void fail(e));
     }
     await vapi.start(ASSISTANT_ID!);
-  } catch {
-    set("error");
+  } catch (e) {
+    await fail(e);
   }
 }
 
@@ -54,7 +66,8 @@ const LABEL: Record<CallState, string> = {
   idle: "",
   connecting: "Connecting…",
   live: "End call",
-  error: "Mic blocked? Try again",
+  error: "Couldn't connect. Try again",
+  mic: "Mic blocked? Try again",
 };
 
 export function TalkToAI({ label = "Talk to our AI", className = "btn btn-sig" }: { label?: string; className?: string }) {

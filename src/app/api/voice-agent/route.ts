@@ -93,7 +93,7 @@ export async function POST(request: NextRequest) {
     name: `${businessName} - AI Phone Agent`,
     model: {
       provider: "anthropic",
-      model: "claude-sonnet-4-20250514",
+      model: "claude-sonnet-4-6",
       messages: [{ role: "system", content: systemPrompt }],
     },
     voice: {
