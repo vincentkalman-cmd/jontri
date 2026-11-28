@@ -19,7 +19,7 @@ export async function GET() {
   // Only the small bits of config the list needs (never secrets).
   const { data: cfgs } = await supabase
     .from("client_configs")
-    .select('slug, onboarding:config->onboarding, phoneNumber:config->"voice-agent"->>phoneNumber');
+    .select('slug, onboarding:config->onboarding, phoneNumber:config->"voice-agent"->>phoneNumber, schedule:config->"voice-agent"->schedule, transferNumber:config->"voice-agent"->>transferNumber');
   const bySlug = new Map((cfgs || []).map((c) => [c.slug as string, c as { onboarding?: unknown; phoneNumber?: unknown }]));
   const clients = (rows || []).map((r) => toDashboardClient(r, bySlug.get(r.slug) || {}));
   return NextResponse.json({ clients, total: clients.length });

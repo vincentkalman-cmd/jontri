@@ -12,6 +12,8 @@ import { Kicker, PageGlow, panelCls, primaryBtn, ghostBtn, inputCls } from "@/co
 import type { PortalServiceView } from "@/lib/portal-view";
 import { formatUsPhone, type Stage } from "@/lib/lifecycle";
 import { ForwardingHelp } from "./ForwardingHelp";
+import { ScheduleEditor } from "@/components/ScheduleEditor";
+import type { VoiceSchedule } from "@/lib/voice-schedule";
 
 const SCORE_LABELS: Record<string, string> = { seo: "Google SEO", ai: "AI search", speed: "Speed & mobile", trust: "Trust signals" };
 
@@ -55,6 +57,9 @@ interface Props {
   progress: { done: number; total: number };
   bookingUrl: string;
   chatColor: string;
+  schedule: VoiceSchedule | null;
+  scheduleFallback: string;
+  businessPhone: string;
 }
 
 export function PortalView(p: Props) {
@@ -294,6 +299,17 @@ export function PortalView(p: Props) {
                         </div>
                       )}
                       {key === "voice-agent" && svc.phoneNumber && <ForwardingHelp aiNumber={svc.phoneNumber} />}
+                      {key === "voice-agent" && (
+                        <div className="mt-4 bg-bg-primary/50 border border-border rounded-lg p-4">
+                          <ScheduleEditor
+                            viewer="client"
+                            initial={p.schedule}
+                            fallbackNumber={p.scheduleFallback}
+                            businessPhone={p.businessPhone}
+                            saveUrl={`/api/portal/${p.token}/schedule`}
+                          />
+                        </div>
+                      )}
 
                       {key === "chatbot" && svc.embedCode && (
                         <div className="mt-4 bg-bg-primary/50 border border-border rounded-lg p-4">

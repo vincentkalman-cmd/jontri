@@ -4,6 +4,8 @@ import { useState } from "react";
 import type { DashboardClient } from "@/lib/dashboard-client";
 import { ALL_STAGES, STAGE_LABELS, checklistProgress, formatUsPhone, type Stage } from "@/lib/lifecycle";
 import { ProvisionResults, type ProvisionRow } from "../deploy/ProvisionResults";
+import { ScheduleEditor } from "@/components/ScheduleEditor";
+import { readSchedule } from "@/lib/voice-schedule";
 
 const btn =
   "min-h-10 px-3 py-2 rounded-lg text-sm font-semibold transition-[background-color,color,opacity] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent active:opacity-80 disabled:opacity-50 cursor-pointer disabled:cursor-wait";
@@ -174,6 +176,22 @@ export default function ClientWorkPanel({ client, onUpdated }: { client: Dashboa
         </div>
       )}
       {rows && <ProvisionResults rows={rows} />}
+
+      {client.services["voice-agent"] && (
+        <section aria-labelledby="sched-h">
+          <h3 id="sched-h" className="text-sm font-semibold text-text-primary mb-2">
+            AI answering schedule
+          </h3>
+          <ScheduleEditor
+            key={client.slug}
+            viewer="owner"
+            initial={readSchedule(client.schedule)}
+            fallbackNumber={client.transferNumber || ""}
+            businessPhone={client.contact.phone}
+            saveUrl={`/api/clients/${encodeURIComponent(client.slug)}/schedule`}
+          />
+        </section>
+      )}
 
       <section aria-labelledby="cl-h">
         <h3 id="cl-h" className="text-sm font-semibold text-text-primary mb-2">

@@ -23,11 +23,13 @@ export interface DashboardClient {
   checklist: ChecklistItem[];
   notes: string;
   phoneNumber?: string;
+  schedule?: Record<string, unknown>;
+  transferNumber?: string;
 }
 
 const s = (v: unknown) => (typeof v === "string" ? v : "");
 
-export function toDashboardClient(row: Record<string, unknown>, extra: { onboarding?: unknown; phoneNumber?: unknown } = {}): DashboardClient {
+export function toDashboardClient(row: Record<string, unknown>, extra: { onboarding?: unknown; phoneNumber?: unknown; schedule?: unknown; transferNumber?: unknown } = {}): DashboardClient {
   const stage = STAGES.includes(row.stage as Stage) ? (row.stage as Stage) : "signed_up";
   return {
     name: s(row.name),
@@ -48,6 +50,8 @@ export function toDashboardClient(row: Record<string, unknown>, extra: { onboard
     checklist: Array.isArray(row.checklist) ? (row.checklist as ChecklistItem[]) : [],
     notes: s(row.notes),
     phoneNumber: typeof extra.phoneNumber === "string" && extra.phoneNumber ? extra.phoneNumber : undefined,
+    schedule: extra.schedule && typeof extra.schedule === "object" && !Array.isArray(extra.schedule) ? (extra.schedule as Record<string, unknown>) : undefined,
+    transferNumber: typeof extra.transferNumber === "string" && extra.transferNumber ? extra.transferNumber : undefined,
   };
 }
 

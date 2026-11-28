@@ -22,3 +22,12 @@ test("groups by stage with the kickoff queue first and no empty groups", () => {
   assert.deepEqual(g.map((x) => x.stage), ["kickoff", "live"]);
   assert.equal(g[0].clients.length, 2);
 });
+
+test("dashboard client carries the stored schedule and transfer number when present", () => {
+  const c = toDashboardClient({ slug: "a", stage: "building" }, { schedule: { mode: "closed" }, transferNumber: "+17205550100" });
+  assert.deepEqual(c.schedule, { mode: "closed" });
+  assert.equal(c.transferNumber, "+17205550100");
+  const d = toDashboardClient({ slug: "a" }, { schedule: "junk", transferNumber: 5 });
+  assert.equal(d.schedule, undefined);
+  assert.equal(d.transferNumber, undefined);
+});

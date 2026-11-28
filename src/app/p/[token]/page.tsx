@@ -4,6 +4,7 @@ import { getSupabaseAdmin } from "@/lib/supabase";
 import { BOOKING_URL } from "@/lib/constants";
 import { isPortalTokenFormat, isStage, timeline, clientNeeds, checklistProgress, type ChecklistItem } from "@/lib/lifecycle";
 import { buildServiceViews } from "@/lib/portal-view";
+import { readSchedule } from "@/lib/voice-schedule";
 import { PortalView } from "./PortalView";
 
 export const dynamic = "force-dynamic";
@@ -22,6 +23,10 @@ export default async function PortalPage({ params }: { params: Promise<{ token: 
   const { data: cfgRow } = await supabase.from("client_configs").select("config").eq("slug", client.slug).maybeSingle();
   const config = (cfgRow?.config || {}) as Record<string, unknown>;
   const origin = process.env.NEXT_PUBLIC_SITE_URL || "https://jontri.com";
+  const voiceCfg = (config["voice-agent"] || {}) as Record<string, unknown>;
+  const schedule = readSchedule(voiceCfg.schedule);
+  const scheduleFallback = typeof voiceCfg.transferNumber === "string" ? voiceCfg.transferNumber : "";
+  const businessPhone = typeof voiceCfg.businessPhone === "string" ? voiceCfg.businessPhone : "";
   const stage = isStage(client.stage) ? client.stage : "signed_up";
   const checklist: ChecklistItem[] = Array.isArray(client.checklist) ? client.checklist : [];
   const services = buildServiceViews(client.services || {}, config, client.slug, origin);
@@ -41,6 +46,9 @@ export default async function PortalPage({ params }: { params: Promise<{ token: 
       progress={checklistProgress(checklist)}
       bookingUrl={BOOKING_URL}
       chatColor={chatColor}
+      schedule={schedule}
+      scheduleFallback={scheduleFallback}
+      businessPhone={businessPhone}
     />
   );
 }
