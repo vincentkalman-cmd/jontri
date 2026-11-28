@@ -52,5 +52,17 @@ export async function saveSchedule(slug: string, raw: unknown, by: "owner" | "cl
     console.error(`schedule routing failed for ${slug}:`, routed.error);
     return { status: 502, body: { schedule, routing: "failed", error: "Saved, but the phone line didn't update. Press Save again to retry." } };
   }
+
+  // Two saves at once can PATCH Vapi in the opposite order to their database writes.
+  // Re-read: if the stored schedule now wants the other routing, apply that so Vapi matches the database.
+  if (routed.routing === "applied") {
+    const { data: after } = await supabase.from("client_configs").select("config").eq("slug", slug).maybeSingle();
+    const afterVoice = (((after?.config || {}) as Record<string, unknown>)["voice-agent"] || {}) as Record<string, unknown>;
+    const stored = readSchedule(afterVoice.schedule);
+    if (stored && (stored.mode === "always") !== (schedule.mode === "always")) {
+      const again = await applyScheduleRouting(slug, afterVoice, stored, origin);
+      if (!again.ok) console.error(`schedule re-sync failed for ${slug}:`, again.error);
+    }
+  }
   return { status: 200, body: { schedule, routing: routed.routing } };
 }

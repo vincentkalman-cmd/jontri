@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import {
   defaultSchedule, validateSchedule, readSchedule, aiShouldAnswer, scheduleSummary,
   appendHistory, loopsToBusinessLine, toE164Us, DAYS, routingNeeded,
+  decideInbound, needsReroute, keepFreshSchedule,
 } from "./voice-schedule.ts";
 
 const base = defaultSchedule("America/Denver", "+17205550100");
@@ -120,4 +121,38 @@ test("routing is only needed once the client has both a phone number and an assi
   assert.equal(routingNeeded({ phoneNumberId: "p" }), null);
   assert.deepEqual(routingNeeded({ phoneNumberId: "p", assistantId: "a" }), { phoneNumberId: "p", assistantId: "a" });
   assert.equal(routingNeeded({ phoneNumberId: 5, assistantId: "a" }), null);
+});
+
+test("inbound decision prefers the assistant on file over the one baked into the URL", () => {
+  const closedNow = { ...base, mode: "custom" as const, aiHours: { ...base.aiHours, sat: { open: false, start: "08:00", end: "17:00" } } };
+  const sat = Date.parse("2026-11-28T19:00:00Z"); // Saturday noon Denver: custom AI hours closed -> transfer
+  assert.deepEqual(decideInbound({ assistantId: "asst_new", schedule: closedNow }, "asst_old", sat), { assistantId: "asst_new", transferTo: "+17205550100" });
+  assert.deepEqual(decideInbound({ assistantId: "asst_new" }, "asst_old", sat), { assistantId: "asst_new", transferTo: "" }, "no schedule -> AI");
+  assert.deepEqual(decideInbound({ schedule: "garbage" }, "asst_old", sat), { assistantId: "asst_old", transferTo: "" }, "corrupt -> AI via URL id");
+  assert.deepEqual(decideInbound({ assistantId: "asst_new", schedule: base }, "asst_old", sat), { assistantId: "asst_new", transferTo: "" }, "24/7");
+});
+
+test("a redeploy that changes the assistant re-points scheduled numbers", () => {
+  const sched = { ...base, mode: "closed" as const };
+  assert.equal(needsReroute({ assistantId: "a1", schedule: sched }, { assistantId: "a2", schedule: sched, phoneNumberId: "p" }), true);
+  assert.equal(needsReroute({ assistantId: "a1", schedule: sched }, { assistantId: "a1", schedule: sched, phoneNumberId: "p" }), false, "same assistant");
+  assert.equal(needsReroute({ assistantId: "a1", schedule: base }, { assistantId: "a2", schedule: base, phoneNumberId: "p" }), false, "24/7 keeps the assistant attached by redeploy");
+  assert.equal(needsReroute({ assistantId: "a1", schedule: sched }, { assistantId: "a2", schedule: sched }), false, "no number yet");
+});
+
+test("a slow redeploy never overwrites a schedule saved meanwhile", () => {
+  const stale = { client: { name: "x" }, "voice-agent": { assistantId: "a2", schedule: { mode: "always" } } };
+  const fresh = { "voice-agent": { assistantId: "a1", schedule: { mode: "closed" } }, onboarding: { y: 1 } };
+  const out = keepFreshSchedule(stale, fresh) as Record<string, Record<string, unknown>>;
+  assert.deepEqual(out["voice-agent"].schedule, { mode: "closed" });
+  assert.equal(out["voice-agent"].assistantId, "a2", "the redeploy's own fields still win");
+  assert.deepEqual(keepFreshSchedule({ a: 1 }, {}), { a: 1 }, "nothing fresh -> unchanged");
+});
+
+test("off-hours numbers reject premium-rate and non-US area codes (toll fraud)", () => {
+  for (const bad of ["(876) 555-0100", "809-555-0100", "(900) 555-0100", "976-555-0100", "000-000-0000", "(720) 055-0100", "(411) 555-0100"]) {
+    assert.equal(toE164Us(bad), null, bad);
+  }
+  assert.equal(toE164Us("(720) 555-0100"), "+17205550100");
+  assert.equal(toE164Us("(303) 867-5309"), "+13038675309");
 });

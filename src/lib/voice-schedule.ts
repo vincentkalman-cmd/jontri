@@ -44,11 +44,24 @@ function week(open: DayHours, closed: DayHours): WeekHours {
   return { mon: { ...open }, tue: { ...open }, wed: { ...open }, thu: { ...open }, fri: { ...open }, sat: { ...closed }, sun: { ...closed } };
 }
 
+/**
+ * Area codes that are premium-rate or outside the US/Canada (Caribbean and Atlantic NANP members bill as
+ * international). Calls are forwarded on Jontri's account, so these are refused (toll-fraud guard).
+ */
+const BLOCKED_AREA_CODES = new Set([
+  "900", "976",
+  "242", "246", "264", "268", "284", "345", "441", "473", "649", "658", "664", "721",
+  "758", "767", "784", "809", "829", "849", "868", "869", "876",
+]);
+
 export function toE164Us(raw: string): string | null {
   const d = (raw || "").replace(/\D/g, "");
-  if (d.length === 10) return `+1${d}`;
-  if (d.length === 11 && d.startsWith("1")) return `+${d}`;
-  return null;
+  const ten = d.length === 10 ? d : d.length === 11 && d.startsWith("1") ? d.slice(1) : "";
+  if (!/^[2-9]\d\d[2-9]\d{6}$/.test(ten)) return null; // NANP: area code and exchange start with 2-9
+  const area = ten.slice(0, 3);
+  if (area[1] === "1" && area[2] === "1") return null; // N11 service codes (411, 911…)
+  if (BLOCKED_AREA_CODES.has(area)) return null;
+  return `+1${ten}`;
 }
 
 export function defaultSchedule(timezone?: string, offHoursNumber?: string): VoiceSchedule {
@@ -156,6 +169,32 @@ export function appendHistory(history: HistoryEntry[], entry: HistoryEntry): His
 export function routingNeeded(voice: Record<string, unknown>): { phoneNumberId: string; assistantId: string } | null {
   const p = voice.phoneNumberId, a = voice.assistantId;
   return typeof p === "string" && p && typeof a === "string" && a ? { phoneNumberId: p, assistantId: a } : null;
+}
+
+/**
+ * Who answers an inbound call. The assistant on file wins over the one baked into the server URL,
+ * so a recreated assistant keeps working; the URL id is only the fallback.
+ */
+export function decideInbound(voice: Record<string, unknown>, urlAssistantId: string, nowMs: number): { assistantId: string; transferTo: string } {
+  const assistantId = typeof voice.assistantId === "string" && voice.assistantId ? voice.assistantId : urlAssistantId;
+  const schedule = readSchedule(voice.schedule);
+  if (!schedule || aiShouldAnswer(schedule, nowMs)) return { assistantId, transferTo: "" };
+  return { assistantId, transferTo: schedule.offHoursNumber };
+}
+
+/** After a redeploy: a scheduled number must be re-pointed when the assistant changed (its URL carries the id). */
+export function needsReroute(prevVoice: Record<string, unknown>, nextVoice: Record<string, unknown>): boolean {
+  const schedule = readSchedule(nextVoice.schedule);
+  if (!schedule || schedule.mode === "always" || !routingNeeded(nextVoice)) return false;
+  return prevVoice.assistantId !== nextVoice.assistantId;
+}
+
+/** A slow redeploy writes a config read long ago; keep any schedule saved in the meantime. */
+export function keepFreshSchedule(config: Record<string, unknown>, freshConfig: Record<string, unknown>): Record<string, unknown> {
+  const fresh = freshConfig["voice-agent"] as Record<string, unknown> | undefined;
+  if (!fresh || fresh.schedule === undefined) return config;
+  const voice = (config["voice-agent"] || {}) as Record<string, unknown>;
+  return { ...config, "voice-agent": { ...voice, schedule: fresh.schedule } };
 }
 
 export function loopsToBusinessLine(offHoursNumber: string, businessPhone: string): boolean {

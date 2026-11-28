@@ -3,6 +3,8 @@ import { getSupabaseAdmin } from "@/lib/supabase";
 import { provisionService, type ProvisionResult } from "@/lib/provision";
 import { toDashboardClient } from "@/lib/dashboard-client";
 import { newPortalToken } from "@/lib/lifecycle";
+import { keepFreshSchedule, needsReroute } from "@/lib/voice-schedule";
+import { applyScheduleRouting } from "@/lib/schedule-store";
 
 // Provisioning can call Vapi / Claude / fetch the client site.
 export const maxDuration = 60;
@@ -149,9 +151,20 @@ export async function POST(request: NextRequest) {
     if (data) client = data;
   }
 
+  // Provisioning can take a while: keep any schedule the client saved meanwhile.
+  const { data: freshRow } = await supabase.from("client_configs").select("config").eq("slug", slug).maybeSingle();
+  const toSave = keepFreshSchedule(config, (freshRow?.config || {}) as Record<string, unknown>);
   await supabase
     .from("client_configs")
-    .upsert({ slug, config, updated_at: now });
+    .upsert({ slug, config: toSave, updated_at: now });
+
+  // A recreated assistant has a new id; scheduled numbers carry the id in their server URL, so re-point them.
+  const nextVoice = (toSave["voice-agent"] || {}) as Record<string, unknown>;
+  if (needsReroute((prevConfig["voice-agent"] || {}) as Record<string, unknown>, nextVoice)) {
+    const origin = process.env.NEXT_PUBLIC_SITE_URL || request.nextUrl.origin;
+    const routed = await applyScheduleRouting(slug, nextVoice, { mode: "closed" }, origin);
+    if (!routed.ok) console.error(`redeploy: schedule re-route failed for ${slug}:`, routed.error);
+  }
 
   // Never echo secrets or bulky config back to the browser.
   const safeProvision = provision

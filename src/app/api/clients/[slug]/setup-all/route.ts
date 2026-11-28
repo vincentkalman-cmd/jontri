@@ -3,6 +3,8 @@ import { getSupabaseAdmin } from "@/lib/supabase";
 import { provisionService } from "@/lib/provision";
 import { runSetupAll, mergeSetupResults } from "@/lib/setup-all";
 import { isStage, stageAfterSetupAll, buildChecklist, type ChecklistItem } from "@/lib/lifecycle";
+import { needsReroute } from "@/lib/voice-schedule";
+import { applyScheduleRouting } from "@/lib/schedule-store";
 
 // Chatbot scrape + SEO audit + AI-search analysis + Vapi all run in parallel.
 export const maxDuration = 120;
@@ -42,6 +44,14 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
       { error: `Services were set up but saving failed (${(cfgError || clientError)?.message}).${ids ? ` Vapi assistant ${ids}.` : ""} Run Set up all again.` },
       { status: 500 },
     );
+  }
+
+  // A recreated assistant has a new id; scheduled numbers carry the id in their server URL, so re-point them.
+  const prevVoice = (freshCfg?.config?.["voice-agent"] || {}) as Record<string, unknown>;
+  const nextVoice = (merged.config["voice-agent"] || {}) as Record<string, unknown>;
+  if (needsReroute(prevVoice, nextVoice)) {
+    const routed = await applyScheduleRouting(slug, nextVoice, { mode: "closed" }, origin);
+    if (!routed.ok) console.error(`setup-all: schedule re-route failed for ${slug}:`, routed.error);
   }
 
   // Only move early stages forward, and only if nobody changed the stage meanwhile.
