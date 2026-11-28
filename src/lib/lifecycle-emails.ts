@@ -70,3 +70,18 @@ ${button(p.dashboardUrl, "Open the dashboard")}`,
     ),
   };
 }
+
+export function clientPortalLinksEmail(p: { links: { businessName: string; url: string }[] }) {
+  const items = p.links
+    .map((l) => `<p style="margin:16px 0 4px"><strong>${esc(l.businessName)}</strong></p>${button(l.url, "Open your portal")}`)
+    .join("\n");
+  return {
+    subject: "Your Jontri client portal link",
+    html: shell(
+      "Here's your portal link.",
+      `<p>Someone asked to sign in to the Jontri client portal with this email. Use the link below to see your progress.</p>
+${items}
+<p style="font-size:13px;color:#7a756d">Keep this link to yourself: anyone who has it can see your portal. If you didn't ask for this, you can ignore this email.</p>`,
+    ),
+  };
+}

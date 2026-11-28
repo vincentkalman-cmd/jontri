@@ -69,7 +69,7 @@ export async function middleware(request: NextRequest) {
     if (pathname.startsWith("/api/")) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
-    const signInUrl = new URL("/sign-in", request.url);
+    const signInUrl = new URL("/sign-in?owner", request.url);
     return NextResponse.redirect(signInUrl);
   }
 

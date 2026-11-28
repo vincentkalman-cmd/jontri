@@ -52,7 +52,7 @@ export default function DashboardPage() {
 
   async function signOut() {
     await fetch("/api/auth", { method: "DELETE" });
-    router.push("/sign-in");
+    router.push("/sign-in?owner");
   }
 
   async function removeClient(slug: string) {
