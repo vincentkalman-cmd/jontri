@@ -47,3 +47,10 @@ test("fix-plan email shows every score, every fix and the booking link, escaped"
   assert.match(e.html, /href="https:\/\/cal\.example\/x"/);
   assert.equal(e.html.includes("<img"), false);
 });
+
+test("fix-plan email invites them to sign up for the full audit", () => {
+  const e = siteFixPlanEmail({ site: "summit.com", name: "Summit HVAC", scores: { seo: 1, speed: 2, ai: 3, trust: 4 }, wins: [], bookingUrl: "https://cal.example/x", signupUrl: "https://jontri.com/onboarding" });
+  assert.match(e.html, /Want the full picture\?/);
+  assert.match(e.html, /recommend Summit HVAC/);
+  assert.match(e.html, /href="https:\/\/jontri\.com\/onboarding"/);
+});

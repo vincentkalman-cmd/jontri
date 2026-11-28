@@ -95,7 +95,13 @@ export function siteFixPlanEmail(p: {
   scores: { seo: number; speed: number; ai: number; trust: number };
   wins: { title: string; detail: string }[];
   bookingUrl: string;
+  signupUrl?: string;
 }) {
+  const signup = p.signupUrl
+    ? `<h2 style="font-size:17px;margin:28px 0 8px">Want the full picture?</h2>
+<p>This free score only looked at your homepage. Sign up and we'll go deeper: a review of your whole site, how often Google and AI assistants like ChatGPT recommend ${esc(p.name || p.site)}, and a clear plan to fix what's holding you back. You'll track every step in your own private client portal.</p>
+<p><a href="${esc(p.signupUrl)}" style="display:inline-block;background:#16171b;color:#ffffff;font-weight:700;padding:12px 20px;border-radius:10px;text-decoration:none">Sign up for the full audit</a></p>`
+    : "";
   const rows: [string, number][] = [
     ["Google SEO", p.scores.seo],
     ["AI-search visibility", p.scores.ai],
@@ -123,6 +129,7 @@ ${scores}
 ${fixes}
 <p>Want these done for you, or want to know what else is costing you customers? Book a free 30-minute strategy call with Vince, the founder. He'll walk through your site with you.</p>
 ${button(p.bookingUrl, "Book a free strategy call")}
+${signup}
 <p style="color:#7a756d;font-size:13px">You can also just reply to this email with any questions.</p>`,
     ),
   };

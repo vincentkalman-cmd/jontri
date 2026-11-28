@@ -126,7 +126,7 @@ async function sendFixPlan(request: NextRequest, email: string, token: unknown) 
     "\n\nQuick wins (sent to them automatically):\n" +
     wins.map((w, i) => `${i + 1}. ${w.title}: ${w.detail}`).join("\n");
 
-  const plan = siteFixPlanEmail({ site: demo.site, name: demo.name, scores, wins, bookingUrl: BOOKING_URL });
+  const plan = siteFixPlanEmail({ site: demo.site, name: demo.name, scores, wins, bookingUrl: BOOKING_URL, signupUrl: `${new URL(request.url).origin}/onboarding` });
   const [sent] = await Promise.allSettled([
     sendMail({ to: email, ...plan }),
     sendNotificationEmail({ email, source: "site-score", site: demo.site, company: demo.name, report }),
