@@ -144,22 +144,23 @@ export function DemoLab() {
 function ScorePanel({ r }: { r: ScoreResult }) {
   const [email, setEmail] = useState("");
   const [state, setState] = useState<"idle" | "sending" | "sent" | "error">("idle");
+  const [errorMsg, setErrorMsg] = useState("");
 
   async function send(e: FormEvent) {
     e.preventDefault();
     setState("sending");
-    const report =
-      RINGS.map((x) => `${x.label}: ${r.scores[x.key]}/100`).join("\n") +
-      "\n\nQuick wins:\n" +
-      r.wins.map((w, i) => `${i + 1}. ${w.title}: ${w.detail}`).join("\n");
     try {
       const res = await fetch("/api/subscribe", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email, source: "site-score", site: r.site, company: r.name, report }),
+        body: JSON.stringify({ email, source: "site-score", token: r.token }),
       });
-      setState(res.ok ? "sent" : "error");
+      if (res.ok) return setState("sent");
+      const data = await res.json().catch(() => ({}));
+      setErrorMsg(res.status === 429 ? "Too many tries. Please wait a few minutes." : data.error || "Couldn't send. Please try again.");
+      setState("error");
     } catch {
+      setErrorMsg("Couldn't send. Please try again.");
       setState("error");
     }
   }
@@ -185,15 +186,15 @@ function ScorePanel({ r }: { r: ScoreResult }) {
         ))}
       </div>
       {state === "sent" ? (
-        <p className="okmsg" style={{ marginTop: "var(--s5)" }}>✓ Got it. Vince will email you a personal fix plan for {r.site}.</p>
+        <p className="okmsg" style={{ marginTop: "var(--s5)" }}>✓ Your fix plan for {r.site} is on its way. Check your inbox (and spam, just in case).</p>
       ) : (
         <form className="gate" onSubmit={send}>
           <label className="sr-only" htmlFor="score-email">Email</label>
-          <input id="score-email" type="email" required value={email} onChange={(e) => setEmail(e.target.value)} placeholder="Email me a free, personal fix plan" />
+          <input id="score-email" type="email" required value={email} onChange={(e) => setEmail(e.target.value)} placeholder="Email me my free fix plan" />
           <button className="btn btn-sig" disabled={state === "sending"}>
             {state === "sending" ? "Sending…" : "Send my plan"}
           </button>
-          {state === "error" && <p className="err">Couldn&apos;t send. Please try again.</p>}
+          {state === "error" && <p className="err">{errorMsg}</p>}
         </form>
       )}
     </>

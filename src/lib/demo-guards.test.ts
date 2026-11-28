@@ -30,3 +30,9 @@ test("demo tokens verify, and tampering or expiry is rejected", () => {
   assert.equal(verifyDemoToken(expired, "s3cret"), null);
   assert.equal(verifyDemoToken(123, "s3cret"), null);
 });
+
+test("demo tokens carry the signed score report for the fix-plan email", () => {
+  const report = { scores: { seo: 61, speed: 80, ai: 40, trust: 72 }, wins: [{ title: "Add a page title", detail: "Name your town." }] };
+  const t = createDemoToken({ site: "summit.com", name: "Summit", knowledge: "k", report }, "s3cret");
+  assert.deepEqual(verifyDemoToken(t, "s3cret")?.report, report);
+});

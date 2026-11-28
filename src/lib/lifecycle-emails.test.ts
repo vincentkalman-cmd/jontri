@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { ownerNewSignupEmail, clientWelcomeEmail, clientReadyForReviewEmail, ownerFeedbackEmail } from "./lifecycle-emails.ts";
+import { ownerNewSignupEmail, clientWelcomeEmail, clientReadyForReviewEmail, ownerFeedbackEmail, siteFixPlanEmail } from "./lifecycle-emails.ts";
 
 test("welcome email links the portal and booking page and lists needs", () => {
   const e = clientWelcomeEmail({ contactName: "Dana", businessName: "Haul Hero", portalUrl: "https://jontri.com/p/tok", bookingUrl: "https://cal.example/x", needs: ["Add the chatbot code"], awaitingProposal: false });
@@ -29,4 +29,21 @@ test("user-supplied text is escaped everywhere", () => {
 test("subjects strip newlines (no header injection)", () => {
   const e = ownerNewSignupEmail({ businessName: "Acme\r\nBcc: x@y.z", contactName: "A", email: "a@b.co", phone: "1", packageName: "T", stageLabel: "K", dashboardUrl: "d" });
   assert.equal(/[\r\n]/.test(e.subject), false);
+});
+
+test("fix-plan email shows every score, every fix and the booking link, escaped", () => {
+  const evil = `<img src=x onerror=alert(1)>`;
+  const e = siteFixPlanEmail({
+    site: "northwind-aviation.com",
+    name: evil,
+    scores: { seo: 61, speed: 80, ai: 40, trust: 72 },
+    wins: [{ title: "Add a page title", detail: evil }, { title: "Add an llms.txt", detail: "Helps ChatGPT." }],
+    bookingUrl: "https://cal.example/x",
+  });
+  assert.match(e.subject, /northwind-aviation\.com/);
+  for (const n of ["61", "80", "40", "72"]) assert.match(e.html, new RegExp(`>${n}<`));
+  assert.match(e.html, /Add a page title/);
+  assert.match(e.html, /Helps ChatGPT\./);
+  assert.match(e.html, /href="https:\/\/cal\.example\/x"/);
+  assert.equal(e.html.includes("<img"), false);
 });

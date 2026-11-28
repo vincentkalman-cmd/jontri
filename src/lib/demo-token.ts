@@ -9,6 +9,8 @@ export interface DemoPayload {
   site: string;
   name: string;
   knowledge: string;
+  /** The score shown to the visitor, signed so the fix-plan email can only contain what we produced. */
+  report?: { scores: { seo: number; speed: number; ai: number; trust: number }; wins: { title: string; detail: string }[] };
   exp: number; // epoch ms
 }
 

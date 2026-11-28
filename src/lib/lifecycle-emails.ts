@@ -85,3 +85,45 @@ ${items}
     ),
   };
 }
+
+const scoreColor = (v: number) => (v >= 80 ? "#1f9d6b" : v >= 55 ? "#b7860b" : "#d4553a");
+
+/** Sent right away to a visitor who scored their site on jontri.com and asked for the plan. */
+export function siteFixPlanEmail(p: {
+  site: string;
+  name: string;
+  scores: { seo: number; speed: number; ai: number; trust: number };
+  wins: { title: string; detail: string }[];
+  bookingUrl: string;
+}) {
+  const rows: [string, number][] = [
+    ["Google SEO", p.scores.seo],
+    ["AI-search visibility", p.scores.ai],
+    ["Speed & mobile", p.scores.speed],
+    ["Trust signals", p.scores.trust],
+  ];
+  const n = (v: number) => String(Math.max(0, Math.min(100, Math.round(Number(v) || 0))));
+  const scores = `<table style="border-collapse:collapse;width:100%;margin:0 0 20px">${rows
+    .map(
+      ([label, v]) =>
+        `<tr><td style="padding:8px 0;border-bottom:1px solid #eee">${label}</td><td style="padding:8px 0;border-bottom:1px solid #eee;text-align:right;font-weight:700;color:${scoreColor(Number(v))}">${n(v)}</td><td style="padding:8px 0 8px 4px;border-bottom:1px solid #eee;color:#7a756d;width:44px">/ 100</td></tr>`,
+    )
+    .join("")}</table>`;
+  const fixes = p.wins.length
+    ? `<h2 style="font-size:17px;margin:24px 0 8px">Your top fixes</h2><ol style="padding-left:20px;margin:0 0 16px">${p.wins
+        .map((w) => `<li style="margin:0 0 10px"><strong>${esc(w.title)}.</strong> ${esc(w.detail)}</li>`)
+        .join("")}</ol>`
+    : "";
+  return {
+    subject: subj(`Your fix plan for ${p.site}`),
+    html: shell(
+      `Your fix plan for ${esc(p.site)}`,
+      `<p>Thanks for scoring ${esc(p.name || p.site)} on jontri.com. Here's where the site stands today and the fixes that will move the needle most.</p>
+${scores}
+${fixes}
+<p>Want these done for you, or want to know what else is costing you customers? Book a free 30-minute strategy call with Vince, the founder. He'll walk through your site with you.</p>
+${button(p.bookingUrl, "Book a free strategy call")}
+<p style="color:#7a756d;font-size:13px">You can also just reply to this email with any questions.</p>`,
+    ),
+  };
+}

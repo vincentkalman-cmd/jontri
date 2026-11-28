@@ -1,6 +1,12 @@
-import { NextResponse } from "next/server";
+import { NextRequest, NextResponse } from "next/server";
 import nodemailer from "nodemailer";
 import { buildChecklistEmail } from "@/lib/checklistEmail";
+import { verifyDemoToken } from "@/lib/demo-token";
+import { demoSecret } from "@/lib/demo-cap";
+import { siteFixPlanEmail } from "@/lib/lifecycle-emails";
+import { sendMail } from "@/lib/mailer";
+import { rateLimit } from "@/lib/ratelimit";
+import { BOOKING_URL } from "@/lib/constants";
 
 const KIT_FORM_ID = "9153586";
 
@@ -98,12 +104,54 @@ async function sendChecklistEmail(data: { name?: string; email: string }) {
   });
 }
 
-export async function POST(request: Request) {
+/**
+ * Free site score: email the visitor their fix plan right away, built only from the report our
+ * score endpoint signed (so this can't be used to send arbitrary content), and tell Vince.
+ */
+async function sendFixPlan(request: NextRequest, email: string, token: unknown) {
+  const limited = rateLimit(request, { limit: 5, windowMs: 10 * 60_000 });
+  if (limited) return limited;
+  const secret = demoSecret();
+  const demo = secret ? verifyDemoToken(token, secret) : null;
+  if (!demo?.report) {
+    return NextResponse.json({ error: "This score has expired. Run it again to get your plan." }, { status: 400 });
+  }
+  const { scores, wins } = demo.report;
+
+  const kit = new URLSearchParams();
+  kit.append("email_address", email);
+  kit.append("fields[company]", demo.name);
+  const report =
+    `Google SEO: ${scores.seo}/100\nAI-search visibility: ${scores.ai}/100\nSpeed & mobile: ${scores.speed}/100\nTrust signals: ${scores.trust}/100` +
+    "\n\nQuick wins (sent to them automatically):\n" +
+    wins.map((w, i) => `${i + 1}. ${w.title}: ${w.detail}`).join("\n");
+
+  const plan = siteFixPlanEmail({ site: demo.site, name: demo.name, scores, wins, bookingUrl: BOOKING_URL });
+  const [sent] = await Promise.allSettled([
+    sendMail({ to: email, ...plan }),
+    sendNotificationEmail({ email, source: "site-score", site: demo.site, company: demo.name, report }),
+    fetch(`https://app.convertkit.com/forms/${KIT_FORM_ID}/subscriptions`, {
+      method: "POST",
+      headers: { "Content-Type": "application/x-www-form-urlencoded" },
+      body: kit.toString(),
+    }).then((r) => {
+      if (!r.ok) console.error("Kit API error (site-score):", r.status);
+    }),
+  ]);
+  if (sent.status !== "fulfilled" || !sent.value) {
+    return NextResponse.json({ error: "Couldn't send your plan. Please try again." }, { status: 502 });
+  }
+  return NextResponse.json({ success: true });
+}
+
+export async function POST(request: NextRequest) {
   try {
     const data = await request.json();
     if (typeof data.email !== "string" || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(data.email)) {
       return NextResponse.json({ error: "Please enter a valid email" }, { status: 400 });
     }
+
+    if (data.source === "site-score") return sendFixPlan(request, data.email, data.token);
 
     const body = new URLSearchParams();
     body.append("email_address", data.email);

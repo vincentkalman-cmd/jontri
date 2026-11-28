@@ -101,7 +101,10 @@ export async function POST(request: NextRequest) {
   const failed = audit.checks.filter((c) => !c.pass).sort((a, b) => b.weight - a.weight);
   const wins = await tailorWins(failed, name, text);
 
-  const token = createDemoToken({ site: final.hostname, name, knowledge: text || `${name}. Website: ${final.hostname}` }, secret);
+  const token = createDemoToken(
+    { site: final.hostname, name, knowledge: text || `${name}. Website: ${final.hostname}`, report: { scores: audit.scores, wins } },
+    secret,
+  );
 
   return NextResponse.json({
     site: final.hostname,
