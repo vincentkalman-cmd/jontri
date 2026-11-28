@@ -11,6 +11,7 @@ import { SiteFooter } from "@/components/site/SiteFooter";
 import { Kicker, PageGlow, panelCls, primaryBtn, ghostBtn, inputCls } from "@/components/site/ui";
 import type { PortalServiceView } from "@/lib/portal-view";
 import { formatUsPhone, type Stage } from "@/lib/lifecycle";
+import { ForwardingHelp } from "./ForwardingHelp";
 
 const SCORE_LABELS: Record<string, string> = { seo: "Google SEO", ai: "AI search", speed: "Speed & mobile", trust: "Trust signals" };
 
@@ -292,6 +293,7 @@ export function PortalView(p: Props) {
                           )}
                         </div>
                       )}
+                      {key === "voice-agent" && svc.phoneNumber && <ForwardingHelp aiNumber={svc.phoneNumber} />}
 
                       {key === "chatbot" && svc.embedCode && (
                         <div className="mt-4 bg-bg-primary/50 border border-border rounded-lg p-4">
