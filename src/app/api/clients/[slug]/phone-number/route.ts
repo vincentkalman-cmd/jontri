@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getSupabaseAdmin } from "@/lib/supabase";
-import { resolveVapiKey, buyPhoneNumber, getPhoneNumber, phoneNumberPlan } from "@/lib/vapi";
+import { resolveVapiKey, buyPhoneNumber, getPhoneNumber, phoneNumberPlan, pickAreaCode } from "@/lib/vapi";
 
 async function saveNumber(slug: string, id: string, number: string) {
   // Re-read just before writing so other config changes made meanwhile are kept.
@@ -18,10 +18,10 @@ async function saveNumber(slug: string, id: string, number: string) {
 export async function POST(request: NextRequest, { params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;
   const body = await request.json().catch(() => ({}));
-  const areaCode = typeof body.areaCode === "string" && body.areaCode.trim() ? body.areaCode.trim() : undefined;
+  const typedAreaCode = typeof body.areaCode === "string" ? body.areaCode : undefined;
 
   const supabase = getSupabaseAdmin();
-  const { data: client } = await supabase.from("clients").select("name").eq("slug", slug).maybeSingle();
+  const { data: client } = await supabase.from("clients").select("name, contact_phone").eq("slug", slug).maybeSingle();
   if (!client) return NextResponse.json({ error: "Client not found" }, { status: 404 });
   const { data: cfgRow } = await supabase.from("client_configs").select("config").eq("slug", slug).maybeSingle();
   const voice = ((cfgRow?.config || {})["voice-agent"] || {}) as Record<string, unknown>;
@@ -33,8 +33,12 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
   const apiKey = resolveVapiKey(voice);
   if (!apiKey) return NextResponse.json({ error: "VAPI_API_KEY isn't set in Vercel yet." }, { status: 400 });
 
-  const r = plan.action === "refresh" ? await getPhoneNumber(apiKey, plan.id) : await buyPhoneNumber(apiKey, plan.assistantId, { areaCode, name: client.name });
-  if (!r.ok) return NextResponse.json({ error: `Vapi: ${r.error}` }, { status: 502 });
+  const r = plan.action === "refresh" ? await getPhoneNumber(apiKey, plan.id) : await buyPhoneNumber(apiKey, plan.assistantId, { areaCode: pickAreaCode(typedAreaCode, client.contact_phone), name: client.name });
+  if (!r.ok) {
+    // Our own area-code checks are input problems (400); anything else came back from Vapi (502).
+    const ours = /^(Enter a 3-digit area code|Area code must)/.test(r.error);
+    return NextResponse.json({ error: ours ? r.error : `Vapi: ${r.error}` }, { status: ours ? 400 : 502 });
+  }
 
   const saveError = await saveNumber(slug, r.id, r.number);
   if (saveError) {

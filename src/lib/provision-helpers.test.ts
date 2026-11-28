@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { buildVoicePrompt, buildAssistantPayload, buyPhoneNumber, resolveVapiKey, phoneNumberPlan, getPhoneNumber } from "./vapi.ts";
+import { buildVoicePrompt, buildAssistantPayload, buyPhoneNumber, resolveVapiKey, phoneNumberPlan, getPhoneNumber, pickAreaCode } from "./vapi.ts";
 
 test("voice prompt includes business facts and honesty rule", () => {
   const p = buildVoicePrompt({
@@ -97,4 +97,21 @@ test("assistant payload uses a model Vapi still accepts (sonnet 4 was retired 20
   const p = buildAssistantPayload({ businessName: "A", clientSlug: "x" }) as { model: { provider: string; model: string } };
   assert.equal(p.model.provider, "anthropic");
   assert.equal(p.model.model, "claude-sonnet-4-6");
+});
+
+test("area code: typed value wins, else the client's US phone, else none", () => {
+  assert.equal(pickAreaCode(" 303 ", "(720) 555-0100"), "303");
+  assert.equal(pickAreaCode("", "(720) 555-0100"), "720");
+  assert.equal(pickAreaCode(undefined, "+1 720-555-0100"), "720");
+  assert.equal(pickAreaCode(undefined, "17205550100"), "720");
+  assert.equal(pickAreaCode(undefined, "555-0100"), undefined, "too short to hold an area code");
+  assert.equal(pickAreaCode(undefined, "+44 20 7946 0958"), undefined, "not a US number");
+  assert.equal(pickAreaCode(undefined, null), undefined);
+  assert.equal(pickAreaCode("72a", "(720) 555-0100"), "72a", "a typed value is passed through to be validated");
+});
+
+test("buyPhoneNumber requires an area code (Vapi rejects requests without one)", async () => {
+  const r = await buyPhoneNumber("key", "asst_1", {});
+  assert.equal(r.ok, false);
+  if (!r.ok) assert.match(r.error, /area code/i);
 });

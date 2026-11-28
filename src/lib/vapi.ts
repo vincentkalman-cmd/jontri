@@ -95,15 +95,25 @@ export function resolveVapiKey(cfg: Record<string, unknown>): string {
   return own || process.env.VAPI_API_KEY || "";
 }
 
+/** The area code typed in the dashboard, or else the one in the client's US business phone. */
+export function pickAreaCode(typed: string | undefined, clientPhone: string | null | undefined): string | undefined {
+  const t = (typed || "").trim();
+  if (t) return t;
+  const digits = (clientPhone || "").replace(/\D/g, "");
+  if (digits.length === 10) return digits.slice(0, 3);
+  if (digits.length === 11 && digits.startsWith("1")) return digits.slice(1, 4);
+  return undefined;
+}
+
 /** Buy/attach a Vapi phone number and point it at the assistant. */
 export async function buyPhoneNumber(
   apiKey: string,
   assistantId: string,
   opts: { areaCode?: string; name?: string } = {},
 ): Promise<{ ok: true; id: string; number: string } | { ok: false; error: string }> {
-  if (opts.areaCode && !/^\d{3}$/.test(opts.areaCode)) return { ok: false, error: "Area code must be 3 digits." };
-  const body: Record<string, unknown> = { provider: "vapi", assistantId };
-  if (opts.areaCode) body.numberDesiredAreaCode = opts.areaCode;
+  if (!opts.areaCode) return { ok: false, error: "Enter a 3-digit area code for the new number." };
+  if (!/^\d{3}$/.test(opts.areaCode)) return { ok: false, error: "Area code must be 3 digits." };
+  const body: Record<string, unknown> = { provider: "vapi", assistantId, numberDesiredAreaCode: opts.areaCode };
   if (opts.name) body.name = opts.name.slice(0, 40);
   try {
     const res = await fetch(`${VAPI_BASE}/phone-number`, {

@@ -122,7 +122,7 @@ export default function ClientWorkPanel({ client, onUpdated }: { client: Dashboa
                 inputMode="numeric"
                 value={areaCode}
                 onChange={(e) => setAreaCode(e.target.value.replace(/\D/g, "").slice(0, 3))}
-                placeholder="720"
+                placeholder="Auto"
                 className={`${field} w-20`}
               />
             </div>
