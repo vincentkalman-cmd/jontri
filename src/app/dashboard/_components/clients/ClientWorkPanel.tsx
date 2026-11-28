@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import type { DashboardClient } from "@/lib/dashboard-client";
-import { ALL_STAGES, STAGE_LABELS, checklistProgress, type Stage } from "@/lib/lifecycle";
+import { ALL_STAGES, STAGE_LABELS, checklistProgress, formatUsPhone, type Stage } from "@/lib/lifecycle";
 import { ProvisionResults, type ProvisionRow } from "../deploy/ProvisionResults";
 
 const btn =
@@ -27,6 +27,8 @@ export default function ClientWorkPanel({ client, onUpdated }: { client: Dashboa
   const [notes, setNotes] = useState(client.notes);
   const [areaCode, setAreaCode] = useState("");
   const [msg, setMsg] = useState("");
+  const [suggestions, setSuggestions] = useState<string[]>([]);
+  const [justBought, setJustBought] = useState(false);
   const progress = checklistProgress(client.checklist);
 
   async function patch(body: Record<string, unknown>, label: string) {
@@ -74,18 +76,24 @@ export default function ClientWorkPanel({ client, onUpdated }: { client: Dashboa
     }
   }
 
-  async function getNumber() {
+  async function getNumber(code = areaCode) {
     setBusy("phone");
     setMsg("");
+    setSuggestions([]);
     try {
       const res = await fetch(`/api/clients/${encodeURIComponent(client.slug)}/phone-number`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ areaCode }),
+        body: JSON.stringify({ areaCode: code }),
       });
       const data = await res.json().catch(() => ({}));
-      setMsg(res.ok ? `AI number: ${data.phoneNumber}` : data.error || "Couldn't get a number");
-      if (res.ok) onUpdated();
+      if (res.ok) {
+        setJustBought(Boolean(data.activating));
+        onUpdated();
+      } else {
+        setMsg(data.error || "Couldn't get a number");
+        setSuggestions(Array.isArray(data.suggestions) ? data.suggestions : []);
+      }
     } catch {
       setMsg("Network error. Try again.");
     } finally {
@@ -126,14 +134,15 @@ export default function ClientWorkPanel({ client, onUpdated }: { client: Dashboa
                 className={`${field} w-20`}
               />
             </div>
-            <button type="button" onClick={getNumber} disabled={Boolean(busy)} className={`${btn} border border-accent/40 text-accent hover:bg-accent/10`}>
+            <button type="button" onClick={() => getNumber()} disabled={Boolean(busy)} className={`${btn} border border-accent/40 text-accent hover:bg-accent/10`}>
               {busy === "phone" ? "Getting number…" : "Get phone number"}
             </button>
           </div>
         )}
         {client.phoneNumber && (
           <p className="text-sm text-text-secondary">
-            AI number: <span className="text-text-primary font-semibold">{client.phoneNumber}</span>
+            AI number: <span className="text-text-primary font-semibold">{formatUsPhone(client.phoneNumber)}</span>
+            {justBought && <span className="block text-xs text-text-muted">New numbers take a few minutes to activate before calls go through.</span>}
           </p>
         )}
       </div>
@@ -144,6 +153,25 @@ export default function ClientWorkPanel({ client, onUpdated }: { client: Dashboa
         <p role="status" className="text-sm text-text-secondary">
           {msg}
         </p>
+      )}
+      {suggestions.length > 0 && (
+        <div className="flex flex-wrap items-center gap-2 -mt-3">
+          <span className="text-sm text-text-muted">Available:</span>
+          {suggestions.map((code) => (
+            <button
+              key={code}
+              type="button"
+              disabled={Boolean(busy)}
+              onClick={() => {
+                setAreaCode(code);
+                getNumber(code);
+              }}
+              className={`${btn} border border-accent/40 text-accent hover:bg-accent/10`}
+            >
+              Get a {code} number
+            </button>
+          ))}
+        </div>
       )}
       {rows && <ProvisionResults rows={rows} />}
 

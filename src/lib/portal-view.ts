@@ -6,6 +6,7 @@ export interface PortalServiceView {
   businessPhone?: string;
   businessHours?: string;
   phoneNumber?: string;
+  numberActivating?: boolean;
   embedCode?: string;
   scores?: Record<string, number>;
   fixes?: { label: string; fix: string }[];
@@ -29,6 +30,7 @@ export function buildServiceViews(
   config: Record<string, unknown>,
   slug: string,
   origin: string,
+  now: number = Date.now(),
 ): Record<string, PortalServiceView> {
   const views: Record<string, PortalServiceView> = {};
   for (const [key, svc] of Object.entries(services || {})) {
@@ -40,6 +42,9 @@ export function buildServiceViews(
       v.businessPhone = str(cfg.businessPhone, 40);
       v.businessHours = str(cfg.businessHours, 200);
       v.phoneNumber = str(cfg.phoneNumber, 40);
+      // Same 30-minute window as isNumberActivating in lifecycle.ts (kept import-free for the test runner).
+      const bought = typeof cfg.phoneNumberBoughtAt === "string" ? Date.parse(cfg.phoneNumberBoughtAt) : NaN;
+      if (v.phoneNumber && Number.isFinite(bought) && now - bought >= 0 && now - bought < 30 * 60_000) v.numberActivating = true;
     }
     if (key === "chatbot") {
       const color = typeof cfg.primaryColor === "string" && /^#[0-9a-fA-F]{3,8}$/.test(cfg.primaryColor) ? cfg.primaryColor : "#35e0c2";

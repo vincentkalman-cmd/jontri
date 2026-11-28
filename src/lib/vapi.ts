@@ -161,3 +161,9 @@ export async function getPhoneNumber(apiKey: string, id: string): Promise<{ ok: 
     return { ok: false, error: e instanceof Error ? e.message : "Could not reach Vapi" };
   }
 }
+
+/** Vapi says "This area code is currently not available. Hint: Try one of 708, 734, 804." — pull out the codes. */
+export function areaCodeSuggestions(error: string): string[] {
+  const hint = /Try one of ([\d,\s]+)/i.exec(error || "")?.[1] || "";
+  return hint.split(/[,\s]+/).filter((c) => /^\d{3}$/.test(c)).slice(0, 5);
+}

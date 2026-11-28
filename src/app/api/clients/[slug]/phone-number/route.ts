@@ -1,16 +1,27 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getSupabaseAdmin } from "@/lib/supabase";
-import { resolveVapiKey, buyPhoneNumber, getPhoneNumber, phoneNumberPlan, pickAreaCode } from "@/lib/vapi";
+import { resolveVapiKey, buyPhoneNumber, getPhoneNumber, phoneNumberPlan, pickAreaCode, areaCodeSuggestions } from "@/lib/vapi";
+import { toggleChecklistItem, type ChecklistItem } from "@/lib/lifecycle";
 
-async function saveNumber(slug: string, id: string, number: string) {
+async function saveNumber(slug: string, id: string, number: string, boughtAt?: string) {
   // Re-read just before writing so other config changes made meanwhile are kept.
   const supabase = getSupabaseAdmin();
   const { data: cfgRow } = await supabase.from("client_configs").select("config").eq("slug", slug).maybeSingle();
   const config = (cfgRow?.config || {}) as Record<string, unknown>;
   const voice = (config["voice-agent"] || {}) as Record<string, unknown>;
-  config["voice-agent"] = { ...voice, phoneNumberId: id, phoneNumber: number };
+  config["voice-agent"] = { ...voice, phoneNumberId: id, phoneNumber: number, ...(boughtAt ? { phoneNumberBoughtAt: boughtAt } : {}) };
   const { error } = await supabase.from("client_configs").upsert({ slug, config, updated_at: new Date().toISOString() });
   return error;
+}
+
+/** Tick "Get a phone number" on the client's checklist. Best effort: a failure here never fails the purchase. */
+async function tickNumberItem(slug: string) {
+  const supabase = getSupabaseAdmin();
+  const { data } = await supabase.from("clients").select("checklist").eq("slug", slug).maybeSingle();
+  const list = (Array.isArray(data?.checklist) ? data.checklist : []) as ChecklistItem[];
+  if (!list.some((i) => i.id === "voice-number" && !i.done)) return;
+  const { error } = await supabase.from("clients").update({ checklist: toggleChecklistItem(list, "voice-number", true) }).eq("slug", slug);
+  if (error) console.error("phone-number: checklist tick failed:", error.message);
 }
 
 // POST /api/clients/<slug>/phone-number — buy a Vapi number for the client's assistant, or
@@ -37,12 +48,16 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
   if (!r.ok) {
     // Our own area-code checks are input problems (400); anything else came back from Vapi (502).
     const ours = /^(Enter a 3-digit area code|Area code must)/.test(r.error);
-    return NextResponse.json({ error: ours ? r.error : `Vapi: ${r.error}` }, { status: ours ? 400 : 502 });
+    return NextResponse.json(
+      { error: ours ? r.error : `Vapi: ${r.error}`, suggestions: areaCodeSuggestions(r.error) },
+      { status: ours ? 400 : 502 },
+    );
   }
 
-  const saveError = await saveNumber(slug, r.id, r.number);
+  const saveError = await saveNumber(slug, r.id, r.number, plan.action === "buy" ? new Date().toISOString() : undefined);
   if (saveError) {
     return NextResponse.json({ error: `Vapi created number ${r.number || r.id} (id ${r.id}) but saving failed: ${saveError.message}. Don't buy again — add it in Supabase or retry.` }, { status: 500 });
   }
-  return NextResponse.json({ phoneNumber: r.number || "Vapi is still assigning the number. Click again in a minute." });
+  await tickNumberItem(slug);
+  return NextResponse.json({ phoneNumber: r.number || "Vapi is still assigning the number. Click again in a minute.", activating: plan.action === "buy" });
 }

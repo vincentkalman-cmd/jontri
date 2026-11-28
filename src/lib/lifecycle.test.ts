@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import {
   MAIN_STAGES, isStage, timeline, newPortalToken, isPortalTokenFormat, portalUrl,
   buildChecklist, toggleChecklistItem, checklistProgress, clientNeeds, applyFeedback, stageAfterSetupAll,
+  formatUsPhone, isNumberActivating,
 } from "./lifecycle.ts";
 
 test("stages: guard and timeline states", () => {
@@ -63,4 +64,19 @@ test("set up all moves early stages to building only", () => {
   assert.equal(stageAfterSetupAll("kickoff"), "building");
   assert.equal(stageAfterSetupAll("review"), "review");
   assert.equal(stageAfterSetupAll("live"), "live");
+});
+
+test("US phone numbers display as (708) 794-3482; anything else is left alone", () => {
+  assert.equal(formatUsPhone("+17087943482"), "(708) 794-3482");
+  assert.equal(formatUsPhone("7087943482"), "(708) 794-3482");
+  assert.equal(formatUsPhone("+442079460958"), "+442079460958");
+  assert.equal(formatUsPhone(""), "");
+});
+
+test("a number counts as still activating for 30 minutes after purchase", () => {
+  const bought = "2026-11-28T20:00:00.000Z";
+  assert.equal(isNumberActivating(bought, Date.parse("2026-11-28T20:10:00.000Z")), true);
+  assert.equal(isNumberActivating(bought, Date.parse("2026-11-28T20:31:00.000Z")), false);
+  assert.equal(isNumberActivating(undefined, Date.now()), false);
+  assert.equal(isNumberActivating("not a date", Date.now()), false);
 });

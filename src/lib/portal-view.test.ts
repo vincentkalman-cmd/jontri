@@ -57,3 +57,13 @@ test("internal ops messages (service detail) never reach the client portal", () 
   assert.equal(JSON.stringify(v).includes("ECONNREFUSED"), false);
   assert.equal(v["voice-agent"].detail, undefined);
 });
+
+test("a newly bought AI number is flagged as activating for the client", () => {
+  const now = Date.parse("2026-11-28T20:05:00.000Z");
+  const cfg = { "voice-agent": { phoneNumber: "+17087943482", phoneNumberBoughtAt: "2026-11-28T20:00:00.000Z" } };
+  const v = buildServiceViews({ "voice-agent": { status: "active" } }, cfg, "x", "https://jontri.com", now);
+  assert.equal(v["voice-agent"].phoneNumber, "+17087943482");
+  assert.equal(v["voice-agent"].numberActivating, true);
+  const later = buildServiceViews({ "voice-agent": { status: "active" } }, cfg, "x", "https://jontri.com", now + 3_600_000);
+  assert.equal(later["voice-agent"].numberActivating, undefined);
+});

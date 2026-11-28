@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { buildVoicePrompt, buildAssistantPayload, buyPhoneNumber, resolveVapiKey, phoneNumberPlan, getPhoneNumber, pickAreaCode } from "./vapi.ts";
+import { buildVoicePrompt, buildAssistantPayload, buyPhoneNumber, resolveVapiKey, phoneNumberPlan, getPhoneNumber, pickAreaCode, areaCodeSuggestions } from "./vapi.ts";
 
 test("voice prompt includes business facts and honesty rule", () => {
   const p = buildVoicePrompt({
@@ -114,4 +114,10 @@ test("buyPhoneNumber requires an area code (Vapi rejects requests without one)",
   const r = await buyPhoneNumber("key", "asst_1", {});
   assert.equal(r.ok, false);
   if (!r.ok) assert.match(r.error, /area code/i);
+});
+
+test("area code suggestions are read from Vapi's 'not available' hint", () => {
+  assert.deepEqual(areaCodeSuggestions("This area code is currently not available. Hint: Try one of 708, 734, 804."), ["708", "734", "804"]);
+  assert.deepEqual(areaCodeSuggestions("Something else went wrong"), []);
+  assert.deepEqual(areaCodeSuggestions("not available. Hint: Try one of 70, 7345"), [], "only 3-digit codes");
 });

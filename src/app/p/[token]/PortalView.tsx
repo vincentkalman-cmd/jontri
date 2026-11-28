@@ -10,7 +10,7 @@ import { SiteNav } from "@/components/site/SiteNav";
 import { SiteFooter } from "@/components/site/SiteFooter";
 import { Kicker, PageGlow, panelCls, primaryBtn, ghostBtn, inputCls } from "@/components/site/ui";
 import type { PortalServiceView } from "@/lib/portal-view";
-import type { Stage } from "@/lib/lifecycle";
+import { formatUsPhone, type Stage } from "@/lib/lifecycle";
 
 const SCORE_LABELS: Record<string, string> = { seo: "Google SEO", ai: "AI search", speed: "Speed & mobile", trust: "Trust signals" };
 
@@ -193,8 +193,11 @@ export function PortalView(p: Props) {
                 <p className="text-text-secondary text-sm mt-2">
                   Call your AI receptionist:{" "}
                   <a href={`tel:${voice.phoneNumber}`} className={`text-accent font-semibold underline-offset-4 hover:underline active:opacity-80 rounded ${focusRing}`}>
-                    {voice.phoneNumber}
+                    {formatUsPhone(voice.phoneNumber)}
                   </a>
+                  {voice.numberActivating && (
+                    <span className="block text-text-muted mt-1">This number is brand new. It takes a few minutes to activate, so if a call doesn&apos;t connect yet, try again shortly.</span>
+                  )}
                 </p>
               )}
             </section>
@@ -272,7 +275,7 @@ export function PortalView(p: Props) {
                           {svc.phoneNumber && (
                             <div>
                               <p className="text-xs text-text-muted uppercase tracking-wide mb-0.5">AI phone number</p>
-                              <p className="text-sm text-text-primary font-medium">{svc.phoneNumber}</p>
+                              <p className="text-sm text-text-primary font-medium">{formatUsPhone(svc.phoneNumber)}</p>
                             </div>
                           )}
                           {svc.businessPhone && (

@@ -120,3 +120,18 @@ export function applyFeedback(stage: Stage, action: FeedbackAction): { ok: true;
 export function stageAfterSetupAll(stage: Stage): Stage {
   return stage === "signed_up" || stage === "kickoff" ? "building" : stage;
 }
+
+/** "+17087943482" → "(708) 794-3482". Non-US or odd values are returned unchanged. */
+export function formatUsPhone(n: string): string {
+  const d = (n || "").replace(/\D/g, "");
+  const ten = d.length === 11 && d.startsWith("1") ? d.slice(1) : d.length === 10 ? d : "";
+  return ten ? `(${ten.slice(0, 3)}) ${ten.slice(3, 6)}-${ten.slice(6)}` : n;
+}
+
+/** Vapi numbers take a few minutes to go live; show a note for the first 30 minutes after purchase. */
+export const NUMBER_ACTIVATION_MS = 30 * 60_000;
+
+export function isNumberActivating(boughtAt: string | undefined, now: number): boolean {
+  const t = boughtAt ? Date.parse(boughtAt) : NaN;
+  return Number.isFinite(t) && now - t >= 0 && now - t < NUMBER_ACTIVATION_MS;
+}
