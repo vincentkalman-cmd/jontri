@@ -10,7 +10,7 @@ import { PageGlow, Kicker, primaryBtn, inputCls, panelCls } from "@/components/s
 
 type Mode = "client" | "link" | "sent" | "owner";
 
-const linkBtn = "text-sm text-text-secondary hover:text-accent active:text-accent-dark transition-colors cursor-pointer";
+const linkBtn = "inline-flex min-h-11 items-center rounded text-sm text-text-secondary focus-visible:outline-2 focus-visible:outline-accent hover:text-accent active:text-accent-dark transition-colors cursor-pointer";
 
 export default function SignInPage() {
   const router = useRouter();
