@@ -21,7 +21,7 @@ export function ChatTester({ slug }: { slug: string }) {
     setText("");
     setBusy(true);
     try {
-      const res = await fetch("/api/chat", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ slug, message, history }) });
+      const res = await fetch("/api/chat", { method: "POST", headers: { "Content-Type": "application/json", "x-jontri-test": "1" }, body: JSON.stringify({ slug, message, history }) });
       const data = await res.json().catch(() => ({}));
       const reply = typeof data.reply === "string" ? data.reply : data.error || "No reply.";
       setMsgs((m) => [...m, { role: "assistant", content: reply }]);

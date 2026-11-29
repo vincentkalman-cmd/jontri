@@ -66,6 +66,19 @@ export async function POST(request: NextRequest) {
   }
 
   const { client, config } = data;
+
+  // Activity for the weekly summary. Never blocks or fails the chat; owner test chats aren't counted.
+  const countable = request.headers.get("x-jontri-test") !== "1";
+  const logChat = (kind: "conversation" | "lead") => {
+    if (!countable) return;
+    void Promise.resolve(getSupabaseAdmin().from("chat_events").insert({ slug, kind })).then(
+      ({ error }) => {
+        if (error) console.error("chat_events:", error.message);
+      },
+      () => {},
+    );
+  };
+  if (!Array.isArray(history) || history.length === 0) logChat("conversation");
   const chatbotConfig = config.chatbot || config["voice-agent"] || {};
   const businessName = chatbotConfig.businessName || client.name;
   const knowledge = chatbotConfig.websiteKnowledge || "";
@@ -124,6 +137,7 @@ ${knowledge ? `Here is detailed information about the business scraped from thei
     const contact = typeof message === "string" ? extractContact(message) : null;
     const leadTo = chatbotConfig.leadEmail || client.contact_email;
     if (contact && leadTo) {
+      logChat("lead");
       const transcript = [...messages, { role: "assistant" as const, content: reply }];
       await sendMail({
         to: leadTo,
