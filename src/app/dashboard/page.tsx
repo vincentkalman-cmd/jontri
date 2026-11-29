@@ -16,6 +16,7 @@ import DeployModal from "./_components/deploy/DeployModal";
 import QuickDeployModal from "./_components/deploy/QuickDeployModal";
 import { OutreachDashboard } from "./_components/outreach/OutreachDashboard";
 import { LeadsPanel } from "./_components/leads/LeadsPanel";
+import { ReviewPanel } from "./_components/review/ReviewPanel";
 import type { Tier } from "@/lib/tiers";
 
 import type { DashboardClient as Client } from "@/lib/dashboard-client";
@@ -25,6 +26,16 @@ export default function DashboardPage() {
   const [clients, setClients] = useState<Client[]>([]);
   const [loading, setLoading] = useState(true);
   const [view, setView] = useState<DashboardView>("packages");
+  const [reviewCount, setReviewCount] = useState(0);
+
+  // Drafts waiting for review: count on the tab; ?view=review (from the "drafts ready" email) opens the tab.
+  useEffect(() => {
+    if (new URLSearchParams(window.location.search).get("view") === "review") setView("review");
+    fetch("/api/review")
+      .then((r) => (r.ok ? r.json() : { cards: [] }))
+      .then((d) => setReviewCount((d.cards || []).filter((c: { kind: string }) => c.kind === "review").length))
+      .catch(() => {});
+  }, []);
 
   // Client state
   const [selectedClient, setSelectedClient] = useState<Client | null>(null);
@@ -85,6 +96,7 @@ export default function DashboardPage() {
           <DashboardHeader
             view={view}
             onViewChange={setView}
+            reviewCount={reviewCount}
             onQuickDeploy={() => setShowQuickDeploy(true)}
             onNewClient={() => setShowNewClient(true)}
             onSignOut={signOut}
@@ -152,6 +164,7 @@ export default function DashboardPage() {
           {/* Outreach View */}
           {view === "outreach" && <OutreachDashboard />}
           {view === "leads" && <LeadsPanel />}
+          {view === "review" && <ReviewPanel onCountChange={setReviewCount} />}
 
           {/* Modals */}
           {deployService && (

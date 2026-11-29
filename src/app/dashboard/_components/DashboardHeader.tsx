@@ -1,6 +1,6 @@
 "use client";
 
-export type DashboardView = "packages" | "automations" | "clients" | "leads" | "outreach";
+export type DashboardView = "packages" | "automations" | "clients" | "review" | "leads" | "outreach";
 
 interface DashboardHeaderProps {
   view: DashboardView;
@@ -8,12 +8,14 @@ interface DashboardHeaderProps {
   onQuickDeploy: () => void;
   onNewClient: () => void;
   onSignOut: () => void;
+  reviewCount?: number;
 }
 
 const TABS: { key: DashboardView; label: string }[] = [
   { key: "packages", label: "Packages" },
   { key: "automations", label: "A La Carte" },
   { key: "clients", label: "Clients" },
+  { key: "review", label: "Review" },
   { key: "leads", label: "Leads" },
   { key: "outreach", label: "Outreach" },
 ];
@@ -24,6 +26,7 @@ export function DashboardHeader({
   onQuickDeploy,
   onNewClient,
   onSignOut,
+  reviewCount = 0,
 }: DashboardHeaderProps) {
   return (
     <div className="flex flex-wrap items-end justify-between gap-6 mb-10">
@@ -47,6 +50,14 @@ export function DashboardHeader({
               }`}
             >
               {tab.label}
+              {tab.key === "review" && reviewCount > 0 && (
+                <span
+                  className={`ml-1.5 inline-flex h-5 min-w-5 items-center justify-center rounded-full px-1 text-xs font-semibold ${view === tab.key ? "bg-accent-ink/20 text-accent-ink" : "bg-accent/20 text-accent"}`}
+                  aria-label={`${reviewCount} to review`}
+                >
+                  {reviewCount}
+                </span>
+              )}
             </button>
           ))}
         </div>
