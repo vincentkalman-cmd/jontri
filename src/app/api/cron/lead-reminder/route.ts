@@ -5,8 +5,10 @@ import { leadsToRemind } from "@/lib/lead-model";
 import { ownerLeadReminderEmail } from "@/lib/lifecycle-emails";
 import { sendMail } from "@/lib/mailer";
 import { failStaleMockups } from "@/lib/mockup-store";
+import { resumeStuckSetups } from "@/lib/client-setup";
 
 export const dynamic = "force-dynamic";
+export const maxDuration = 300;
 
 function authorized(request: NextRequest, secret: string): boolean {
   const given = Buffer.from(request.headers.get("authorization") || "");
@@ -23,6 +25,8 @@ export async function GET(request: NextRequest) {
   const origin = process.env.NEXT_PUBLIC_SITE_URL || request.nextUrl.origin;
   const stale = await failStaleMockups(origin);
   if (stale) console.warn(`lead-reminder: failed ${stale} stuck mockup build(s)`);
+  const resumed = await resumeStuckSetups(origin);
+  if (resumed) console.warn(`lead-reminder: resumed ${resumed} stuck client setup(s)`);
 
   const now = Date.now();
   const due = leadsToRemind(await newLeads(), now);

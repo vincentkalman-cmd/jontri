@@ -90,8 +90,8 @@ async function liveSubscriptionStatus(subscriptionId: string): Promise<string | 
 }
 
 /** Apply a planned webhook action. Owner emails only when the status actually changes. Throws on database errors so Stripe retries. */
-export async function applyBillingAction(a: BillingAction, origin: string): Promise<void> {
-  if (a.kind === "ignore") return;
+export async function applyBillingAction(a: BillingAction, origin: string): Promise<{ startSetup?: string }> {
+  if (a.kind === "ignore") return {};
   const sb = getSupabaseAdmin();
   const owner = process.env.OWNER_EMAIL || process.env.ZOHO_EMAIL;
   const dashboardUrl = `${origin}/dashboard`;
@@ -101,15 +101,15 @@ export async function applyBillingAction(a: BillingAction, origin: string): Prom
     if (readError) throw new Error(readError.message);
     if (!current) {
       console.warn(`stripe: checkout completed for unknown client ${a.slug}`);
-      return;
+      return {};
     }
     const outcome = checkoutOutcome(current as Target, a.subscriptionId);
-    if (outcome === "same") return; // redelivery
+    if (outcome === "same") return {}; // redelivery
     if (outcome === "duplicate") {
       // Keep the first subscription on record; Vince cancels and refunds the extra one in Stripe.
       console.warn(`stripe: ${a.slug} completed a second checkout (${a.subscriptionId}) while ${current.stripe_subscription_id} is active`);
       if (owner) await sendMail({ to: owner, ...ownerPaymentEmail({ kind: "duplicate", business: current.name, amountCents: a.amountCents, dashboardUrl }) });
-      return;
+      return {};
     }
     const { error } = await sb
       .from("clients")
@@ -117,18 +117,19 @@ export async function applyBillingAction(a: BillingAction, origin: string): Prom
       .eq("slug", a.slug);
     if (error) throw new Error(error.message);
     if (owner) await sendMail({ to: owner, ...ownerPaymentEmail({ kind: "paid", business: current.name, amountCents: a.amountCents, dashboardUrl }) });
-    return;
+    return { startSetup: a.slug };
   }
 
   const target = await findTarget(a.subscriptionId, a.slug);
-  if (!target) return;
+  if (!target) return {};
   a = settleWithLiveStatus(a, await liveSubscriptionStatus(a.subscriptionId));
-  if (target.billing_status === a.status) return;
+  if (target.billing_status === a.status) return {};
   const patch: Record<string, unknown> = { billing_status: a.status };
   if (a.subscriptionId && !target.stripe_subscription_id) patch.stripe_subscription_id = a.subscriptionId;
   const { error } = await sb.from("clients").update(patch).eq("slug", target.slug);
   if (error) throw new Error(error.message);
   if (a.notify && owner) await sendMail({ to: owner, ...ownerPaymentEmail({ kind: a.notify, business: target.name, dashboardUrl }) });
+  return {};
 }
 
 export async function alreadyProcessed(eventId: string): Promise<boolean> {
