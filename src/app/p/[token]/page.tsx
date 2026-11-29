@@ -6,17 +6,19 @@ import { isPortalTokenFormat, isStage, timeline, clientNeeds, checklistProgress,
 import { buildServiceViews } from "@/lib/portal-view";
 import { readSchedule } from "@/lib/voice-schedule";
 import { PortalView } from "./PortalView";
+import { isBillingStatus } from "@/lib/billing";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Your Jontri portal", robots: { index: false, follow: false }, referrer: "no-referrer" };
 
-export default async function PortalPage({ params }: { params: Promise<{ token: string }> }) {
+export default async function PortalPage({ params, searchParams }: { params: Promise<{ token: string }>; searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const { token } = await params;
+  const sp = await searchParams;
   if (!isPortalTokenFormat(token)) notFound();
   const supabase = getSupabaseAdmin();
   const { data: client } = await supabase
     .from("clients")
-    .select("slug, name, industry, services, stage, checklist")
+    .select("slug, name, industry, services, stage, checklist, billing_status, stripe_customer_id, monthly_rate")
     .eq("portal_token", token)
     .maybeSingle();
   if (!client) notFound();
@@ -49,6 +51,13 @@ export default async function PortalPage({ params }: { params: Promise<{ token: 
       schedule={schedule}
       scheduleFallback={scheduleFallback}
       businessPhone={businessPhone}
+      billing={{
+        status: isBillingStatus(client.billing_status) ? client.billing_status : null,
+        hasCustomer: Boolean(client.stripe_customer_id),
+        monthlyRate: typeof client.monthly_rate === "number" && client.monthly_rate > 0 ? client.monthly_rate : null,
+        justPaid: sp.paid === "1",
+        autoPay: sp.pay === "1",
+      }}
     />
   );
 }

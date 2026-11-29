@@ -12,6 +12,7 @@ import { Kicker, PageGlow, panelCls, primaryBtn, ghostBtn, inputCls } from "@/co
 import type { PortalServiceView } from "@/lib/portal-view";
 import { formatUsPhone, type Stage } from "@/lib/lifecycle";
 import { ForwardingHelp } from "./ForwardingHelp";
+import { BillingCard, type BillingCardProps } from "./BillingCard";
 import { ScheduleEditor } from "@/components/ScheduleEditor";
 import type { VoiceSchedule } from "@/lib/voice-schedule";
 
@@ -60,6 +61,7 @@ interface Props {
   schedule: VoiceSchedule | null;
   scheduleFallback: string;
   businessPhone: string;
+  billing: Omit<BillingCardProps, "token">;
 }
 
 export function PortalView(p: Props) {
@@ -163,6 +165,8 @@ export function PortalView(p: Props) {
               </div>
             )}
           </section>
+
+          <BillingCard token={p.token} {...p.billing} />
 
           {/* What we need from you */}
           {p.needs.length > 0 && (
