@@ -13,7 +13,9 @@ export async function GET(request: NextRequest) {
   if (error) return NextResponse.json({ error: error.message }, { status: 500 });
   const cards = draftCards((clients || []) as { slug: string; name: string; services: Record<string, Svc> }[]);
   // Weekly audit problems: summaries held until Vince rechecks or sends anyway.
-  const { data: auditRows } = await sb.from("weekly_audits").select("slug, week_start, status, resolved_at, checks").eq("status", "attention").is("resolved_at", null);
+  // Recent weeks of every status, so a newer healthy week supersedes an older alert.
+  const since = new Date(Date.now() - 35 * 86_400_000).toISOString().slice(0, 10);
+  const { data: auditRows } = await sb.from("weekly_audits").select("slug, week_start, status, resolved_at, checks").gte("week_start", since);
   const names = Object.fromEntries((clients || []).map((c) => [c.slug as string, c.name as string]));
   const alerts = alertCards((auditRows || []) as Parameters<typeof alertCards>[0], names);
   if (!cards.length) return NextResponse.json({ cards: [], alerts });

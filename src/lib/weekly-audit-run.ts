@@ -9,7 +9,7 @@ import { BOOKING_URL } from "@/lib/constants";
 import { isVisibleToClient, type Svc } from "@/lib/review";
 import { clientWeeklySummaryEmail, ownerWeeklyDigestEmail } from "@/lib/lifecycle-emails";
 import {
-  weekStart, voiceCallStats, voiceCallsHealthy, scoreDrops, embedPresent, numberLinked, auditStatus, shouldSendSummary, alertCards, type Check, type VapiCall,
+  weekStart, voiceCallStats, scoreDrops, embedPresent, numberLinked, auditStatus, shouldSendSummary, alertCards, callsCheck, siteCheck, type Check, type VapiCall,
 } from "@/lib/weekly-audit";
 
 type Obj = Record<string, unknown>;
@@ -85,9 +85,9 @@ export async function auditClient(slug: string, origin: string, opts: { send: bo
         const calls = Array.isArray(c.data) ? (c.data as VapiCall[]) : [];
         const sched = readSchedule(voice.schedule);
         const stats = voiceCallStats(calls, sched ? (ms) => aiShouldAnswer({ ...sched, mode: "closed" }, ms) : undefined);
-        const healthy = voiceCallsHealthy(stats);
-        checks.push({ service: "voice-agent", name: "Calls completing", ok: healthy, detail: healthy ? `${stats.answered} calls this week` : `${stats.errored} of ${stats.total} calls ended in errors` });
-        summary.calls = stats;
+        // A failed listing is a failed check, never a "quiet week".
+        checks.push(callsCheck(c.ok, c.status, c.ok ? stats : null));
+        if (c.ok) summary.calls = stats;
       }
     }
 
@@ -95,13 +95,14 @@ export async function auditClient(slug: string, origin: string, opts: { send: bo
       const site = normalizeUserUrl(str(config["seo-audit"]?.websiteUrl));
       if (!site) checks.push({ service: "seo-audit", name: "Website scores", ok: null, detail: "No website on file" });
       else {
-        const page = await withRetry(() => safeFetchPage(site), () => true).catch(() => null);
+        const page = await withRetry(() => safeFetchPage(site), (p) => p.status < 400).catch(() => null);
         if (!page) checks.push({ service: "seo-audit", name: "Website reachable", ok: false, detail: `Couldn't load ${site.hostname}` });
+        else if (page.status >= 400) checks.push(siteCheck(site.hostname, page.status, []));
         else {
           const final = new URL(page.finalUrl);
           const audit = auditHtml({ html: page.html, finalUrl: page.finalUrl, responseMs: page.responseMs, hasLlmsTxt: await publicFileExists(final, "/llms.txt") });
           const drops = scoreDrops(prevScores, audit.scores);
-          checks.push({ service: "seo-audit", name: "Website scores", ok: drops.length === 0, detail: drops.length ? `Dropped 15+ points: ${drops.join(", ")}` : "No big drops" });
+          checks.push(siteCheck(site.hostname, page.status, drops));
           summary.scores = audit.scores;
           summary.prevScores = prevScores || null;
         }
@@ -129,6 +130,10 @@ async function sendSummary(slug: string, week: string, origin: string): Promise<
   const { data: client } = await sb.from("clients").select("name, contact_name, contact_email, portal_token").eq("slug", slug).maybeSingle();
   const { data: row } = await sb.from("weekly_audits").select("checks, summary").eq("slug", slug).eq("week_start", week).maybeSingle();
   if (!client?.contact_email || !row) return false;
+  // Claim the send first so two overlapping runs (cron redelivery, Recheck) can't both email the client.
+  const claimedAt = new Date().toISOString();
+  const { data: claimed } = await sb.from("weekly_audits").update({ sent_at: claimedAt }).eq("slug", slug).eq("week_start", week).is("sent_at", null).select("slug").maybeSingle();
+  if (!claimed) return false;
   const s = (row.summary || {}) as Obj;
   const calls = s.calls as { answered: number; handedOff: number; avgMinutes: number; afterHours?: number } | undefined;
   const ok = await sendMail({
@@ -144,13 +149,14 @@ async function sendSummary(slug: string, week: string, origin: string): Promise<
       portalUrl: portalUrl(origin, client.portal_token),
     }),
   });
-  if (ok) await sb.from("weekly_audits").update({ sent_at: new Date().toISOString() }).eq("slug", slug).eq("week_start", week);
+  if (!ok) await sb.from("weekly_audits").update({ sent_at: null }).eq("slug", slug).eq("week_start", week).eq("sent_at", claimedAt);
   return ok;
 }
 
 export async function sendHeldSummary(slug: string, week: string, origin: string): Promise<boolean> {
   const ok = await sendSummary(slug, week, origin);
-  await getSupabaseAdmin().from("weekly_audits").update({ resolved_at: new Date().toISOString() }).eq("slug", slug).eq("week_start", week);
+  // Only clear the alert when the client actually got the summary.
+  if (ok) await getSupabaseAdmin().from("weekly_audits").update({ resolved_at: new Date().toISOString() }).eq("slug", slug).eq("week_start", week);
   return ok;
 }
 

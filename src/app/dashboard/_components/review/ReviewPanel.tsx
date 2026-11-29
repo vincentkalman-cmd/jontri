@@ -214,7 +214,8 @@ function AlertCardView({ alert: a, onDone }: { alert: AlertCard; onDone: () => v
       const d = await r.json().catch(() => ({}));
       if (!r.ok) setMsg(d.error || "Something went wrong.");
       else if (action === "recheck" && d.status === "attention") setMsg("Still failing. Check the details above.");
-      else if (action === "send" && d.sent === false) setMsg("Couldn't send the summary email.");
+      else if (action === "send" && d.stale) setMsg("That was an earlier week's summary, so it was cleared instead of sent.");
+      else if (action === "send" && d.sent === false) setMsg("Couldn't send the summary email. The alert stays so you can try again.");
       onDone();
     } catch {
       setMsg("Couldn't reach the server.");

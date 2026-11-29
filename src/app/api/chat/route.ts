@@ -5,6 +5,7 @@ import { getSupabaseAdmin } from "@/lib/supabase";
 import { rateLimit } from "@/lib/ratelimit";
 import { extractContact, leadEmailHtml } from "@/lib/leads";
 import { sendMail } from "@/lib/mailer";
+import { isNewConversation } from "@/lib/weekly-audit";
 
 function getAllowedOrigin(requestOrigin: string | null): string | null {
   const allowedRaw = process.env.ALLOWED_ORIGINS || "https://jontri.com,https://www.jontri.com";
@@ -78,7 +79,7 @@ export async function POST(request: NextRequest) {
       () => {},
     );
   };
-  if (!Array.isArray(history) || history.length === 0) logChat("conversation");
+  if (isNewConversation(history)) logChat("conversation");
   const chatbotConfig = config.chatbot || config["voice-agent"] || {};
   const businessName = chatbotConfig.businessName || client.name;
   const knowledge = chatbotConfig.websiteKnowledge || "";

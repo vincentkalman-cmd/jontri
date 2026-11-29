@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { auditClient, sendHeldSummary } from "@/lib/weekly-audit-run";
 import { weekStart } from "@/lib/weekly-audit";
+import { getSupabaseAdmin } from "@/lib/supabase";
 
 export const maxDuration = 300;
 
@@ -15,6 +16,11 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
     return r ? NextResponse.json(r) : NextResponse.json({ error: "Client not found" }, { status: 404 });
   }
   if (body?.action === "send") {
+    // A summary from an earlier week is stale: clear the alert instead of emailing old numbers.
+    if (week !== weekStart(Date.now())) {
+      await getSupabaseAdmin().from("weekly_audits").update({ resolved_at: new Date().toISOString() }).eq("slug", slug).eq("week_start", week);
+      return NextResponse.json({ sent: false, stale: true });
+    }
     const sent = await sendHeldSummary(slug, week, origin);
     return NextResponse.json({ sent });
   }

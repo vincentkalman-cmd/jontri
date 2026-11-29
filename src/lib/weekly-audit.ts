@@ -38,7 +38,25 @@ export function voiceCallsHealthy(s: { total: number; errored: number }): boolea
 
 export function scoreDrops(prev: Record<string, number> | undefined, next: Record<string, number>): string[] {
   if (!prev) return [];
-  return Object.keys(next).filter((k) => typeof prev[k] === "number" && prev[k] - next[k] >= 15);
+  // Speed is a single fetch's response time: one slow moment would hold a client's summary.
+  return Object.keys(next).filter((k) => k !== "speed" && typeof prev[k] === "number" && prev[k] - next[k] >= 15);
+}
+
+/** The chat widget puts the visitor's message in history before sending, so "new" means no assistant reply yet. */
+export function isNewConversation(history: unknown): boolean {
+  return !Array.isArray(history) || !history.some((m) => m && typeof m === "object" && (m as { role?: unknown }).role === "assistant");
+}
+
+export function callsCheck(ok: boolean, status: number, stats: { total: number; errored: number; answered: number } | null): Check {
+  const name = "Calls completing";
+  if (!ok || !stats) return { service: "voice-agent", name, ok: false, detail: `Couldn't read this week's calls from Vapi (${status})` };
+  const healthy = voiceCallsHealthy(stats);
+  return { service: "voice-agent", name, ok: healthy, detail: healthy ? `${stats.answered} calls this week` : `${stats.errored} of ${stats.total} calls ended in errors` };
+}
+
+export function siteCheck(host: string, status: number, drops: string[]): Check {
+  if (status >= 400) return { service: "seo-audit", name: "Website reachable", ok: false, detail: `${host} returned an error page (${status})` };
+  return { service: "seo-audit", name: "Website scores", ok: drops.length === 0, detail: drops.length ? `Dropped 15+ points: ${drops.join(", ")}` : "No big drops" };
 }
 
 export function embedPresent(html: string, slug: string): boolean {
@@ -65,8 +83,11 @@ export function alertCards(
   rows: { slug: string; week_start: string; status: string; resolved_at: string | null; checks: Check[] }[],
   names: Record<string, string>,
 ): AlertCard[] {
+  // Only each client's newest audited week counts: a newer week supersedes an older unresolved alert.
+  const newest = new Map<string, string>();
+  for (const r of rows) if (!newest.has(r.slug) || r.week_start > (newest.get(r.slug) as string)) newest.set(r.slug, r.week_start);
   return rows
-    .filter((r) => r.status === "attention" && !r.resolved_at)
+    .filter((r) => r.week_start === newest.get(r.slug) && r.status === "attention" && !r.resolved_at)
     .map((r) => ({
       slug: r.slug,
       business: names[r.slug] || r.slug,

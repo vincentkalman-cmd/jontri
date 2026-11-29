@@ -1,7 +1,7 @@
 // src/lib/weekly-audit.test.ts
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { weekStart, voiceCallStats, voiceCallsHealthy, scoreDrops, embedPresent, numberLinked, auditStatus, shouldSendSummary, alertCards } from "./weekly-audit.ts";
+import { weekStart, voiceCallStats, voiceCallsHealthy, scoreDrops, embedPresent, numberLinked, auditStatus, shouldSendSummary, alertCards, isNewConversation, callsCheck, siteCheck } from "./weekly-audit.ts";
 
 test("week start is the Monday (UTC) of the current week", () => {
   assert.equal(weekStart(Date.parse("2026-11-30T14:00:00Z")), "2026-11-30"); // Monday
@@ -83,4 +83,42 @@ test("alert cards: unresolved attention rows with failed checks only", () => {
     { a: "Acme" },
   );
   assert.deepEqual(cards, [{ slug: "a", business: "Acme", weekStart: "2026-11-30", problems: ["Chatbot code on website: Not found on acme.com"] }]);
+});
+
+test("a new conversation is one with no assistant reply yet (the widget sends the first message in history)", () => {
+  assert.equal(isNewConversation([]), true);
+  assert.equal(isNewConversation(undefined), true);
+  assert.equal(isNewConversation([{ role: "user", content: "hi" }]), true);
+  assert.equal(isNewConversation([{ role: "user", content: "hi" }, { role: "assistant", content: "hello" }, { role: "user", content: "x" }]), false);
+});
+
+test("a failed Vapi call listing is a failed check, not a quiet week", () => {
+  assert.deepEqual(callsCheck(false, 429, null), { service: "voice-agent", name: "Calls completing", ok: false, detail: "Couldn't read this week's calls from Vapi (429)" });
+  assert.equal(callsCheck(true, 200, { total: 5, errored: 0, answered: 5 }).ok, true);
+  assert.equal(callsCheck(true, 200, { total: 4, errored: 3, answered: 1 }).ok, false);
+});
+
+test("an error page isn't a reachable website", () => {
+  assert.equal(siteCheck("acme.com", 522, []).ok, false);
+  assert.match(siteCheck("acme.com", 503, []).detail, /503/);
+  assert.equal(siteCheck("acme.com", 200, []).ok, true);
+  assert.equal(siteCheck("acme.com", 200, ["seo"]).ok, false);
+});
+
+test("speed doesn't count toward score-drop alarms (one slow fetch isn't a problem)", () => {
+  assert.deepEqual(scoreDrops({ speed: 100, seo: 80 }, { speed: 75, seo: 80 }), []);
+});
+
+test("alerts: only each client's newest week; an older unresolved week is superseded", () => {
+  const bad = [{ service: "chatbot", name: "C", ok: false, detail: "x" }];
+  const cards = alertCards(
+    [
+      { slug: "a", week_start: "2026-11-23", status: "attention", resolved_at: null, checks: bad },
+      { slug: "a", week_start: "2026-11-30", status: "healthy", resolved_at: null, checks: [] },
+      { slug: "b", week_start: "2026-11-23", status: "attention", resolved_at: null, checks: bad },
+      { slug: "b", week_start: "2026-11-30", status: "attention", resolved_at: null, checks: bad },
+    ],
+    {},
+  );
+  assert.deepEqual(cards.map((c) => [c.slug, c.weekStart]), [["b", "2026-11-30"]]);
 });
