@@ -48,9 +48,11 @@ Later builds (website, monthly report, review management…) will put their own 
 
 ### Client side
 - **After the voice agent is approved,** the portal's voice section asks "How should calls reach your AI receptionist?"
-  - **Keep my current number:** shows the existing forwarding instructions. The choice is saved.
-  - **Get a new number:** the choice is saved and Vince gets "{business} wants a new AI phone number", with a dashboard link. He buys it with the existing Get phone number button. Nothing is bought automatically.
-  - The choice can be changed later.
+  - **Keep my current number:** they'll forward their existing line to an AI number. Customers keep dialling the number they know.
+  - **Get a new number:** the AI number becomes the number they publish.
+  - Both choices need an AI number, so either one is saved and emails Vince "{business} chose {keep / new}: get their AI phone number", with a dashboard link. He buys it with the existing Get phone number button. Nothing is bought automatically.
+  - Once a number exists, the portal shows the existing forwarding instructions (keep) or "Your new number" (new).
+  - The choice can be changed until a number is bought.
 - **If a service is waiting on a missing website,** the portal's "What we need from you" area shows an **Add your website** box.
   - Saving it stores the URL on the client's service configs.
   - It rebuilds every auto service that was `needs_setup` because of the missing website, as new drafts.
@@ -103,7 +105,7 @@ Later builds (website, monthly report, review management…) will put their own 
   - `approve` is synchronous.
   - `changes` and `rebuild` mark the service, save the note, return 202, then `after()` runs `runClientSetup(slug, origin, { services: [service] })`.
 - **Add your website** is `POST /api/portal/[token]/website`. It's public by token, rate-limited at 5 per 10 minutes, and uses `normalizeUserUrl`. After saving it does `after(runClientSetup(... missingWebsiteServices ...))`.
-- **Phone choice** is `POST /api/portal/[token]/phone-choice` with `{ choice: "keep" | "new" }`. It's public by token, rate-limited, allowed only when the voice agent is approved, and emails Vince on `new`.
+- **Phone choice** is `POST /api/portal/[token]/phone-choice` with `{ choice: "keep" | "new" }`. It's public by token, rate-limited, allowed only when the voice agent is approved and no AI number exists yet, and emails Vince on either choice.
 - **Review list** is `GET /api/review`, admin only. It returns `draftCards` built from all clients plus the card data:
   - the scores, fixes and recommendations from the config
   - the assistant id
