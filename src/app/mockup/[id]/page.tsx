@@ -26,9 +26,10 @@ export default async function MockupPage({ params }: { params: Promise<{ id: str
 
   return (
     <main className="flex h-dvh flex-col bg-bg-primary">
-      <header className="flex flex-wrap items-center justify-between gap-2 px-4 py-2 text-sm text-text-secondary shadow-[0_1px_0_rgba(255,255,255,0.08),0_8px_24px_-12px_rgba(53,224,194,0.18)]">
+      <header className="flex items-center justify-between gap-2 px-4 py-2 text-sm text-text-secondary shadow-[0_1px_0_rgba(255,255,255,0.08),0_8px_24px_-12px_rgba(53,224,194,0.18)]">
         <p className="min-w-0 truncate">
-          <span className="font-semibold text-text-primary">Concept by Jontri</span> for {m.site}
+          <span className="font-semibold text-text-primary">Concept by Jontri</span>
+          <span className="hidden sm:inline"> for {m.site}</span>
         </p>
         <nav className="flex gap-2" aria-label="Next steps">
           <a href={BOOKING_URL} className={`${mockupBtn} bg-accent text-accent-ink`}>Book a call</a>
