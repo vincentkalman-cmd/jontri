@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import type { DraftCard } from "@/lib/review";
+import type { AlertCard } from "@/lib/weekly-audit";
 import type { PortalServiceView } from "@/lib/portal-view";
 import { ChatTester } from "./ChatTester";
 import { VoiceTester } from "./VoiceTester";
@@ -19,6 +20,7 @@ const SCORE_LABELS: Record<string, string> = { seo: "Google SEO", ai: "AI search
 /** Owner's queue: every auto-built service waits here until approved. */
 export function ReviewPanel({ onCountChange }: { onCountChange: (n: number) => void }) {
   const [cards, setCards] = useState<Card[]>([]);
+  const [alerts, setAlerts] = useState<AlertCard[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
@@ -28,8 +30,10 @@ export function ReviewPanel({ onCountChange }: { onCountChange: (n: number) => v
       const d = await r.json().catch(() => ({}));
       if (!r.ok) throw new Error(d.error || "Couldn't load drafts.");
       const list: Card[] = d.cards || [];
+      const alertList: AlertCard[] = d.alerts || [];
       setCards(list);
-      onCountChange(list.filter((c) => c.kind === "review").length);
+      setAlerts(alertList);
+      onCountChange(list.filter((c) => c.kind === "review").length + alertList.length);
       setError("");
     } catch (e) {
       setError(e instanceof Error ? e.message : "Couldn't load drafts.");
@@ -46,7 +50,8 @@ export function ReviewPanel({ onCountChange }: { onCountChange: (n: number) => v
   return (
     <div className="space-y-4">
       {error && <p role="alert" className="text-sm text-red-300">{error}</p>}
-      {cards.length === 0 && !error && <p className="text-text-muted">Nothing waiting. New client setups land here as drafts before the client sees them.</p>}
+      {cards.length === 0 && alerts.length === 0 && !error && <p className="text-text-muted">Nothing waiting. New client setups land here as drafts before the client sees them, and weekly audit problems show up here too.</p>}
+      {alerts.map((a) => <AlertCardView key={`alert-${a.slug}-${a.weekStart}`} alert={a} onDone={load} />)}
       {cards.map((c) => <ReviewCard key={`${c.slug}/${c.service}`} card={c} onDone={load} />)}
     </div>
   );
@@ -194,6 +199,46 @@ function ReviewCard({ card: c, onDone }: { card: Card; onDone: () => void }) {
           {msg}
         </p>
       )}
+    </article>
+  );
+}
+
+function AlertCardView({ alert: a, onDone }: { alert: AlertCard; onDone: () => void }) {
+  const [busy, setBusy] = useState("");
+  const [msg, setMsg] = useState("");
+  async function act(action: "recheck" | "send") {
+    setBusy(action);
+    setMsg("");
+    try {
+      const r = await fetch(`/api/review/alerts/${encodeURIComponent(a.slug)}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action, weekStart: a.weekStart }) });
+      const d = await r.json().catch(() => ({}));
+      if (!r.ok) setMsg(d.error || "Something went wrong.");
+      else if (action === "recheck" && d.status === "attention") setMsg("Still failing. Check the details above.");
+      else if (action === "send" && d.sent === false) setMsg("Couldn't send the summary email.");
+      onDone();
+    } catch {
+      setMsg("Couldn't reach the server.");
+    } finally {
+      setBusy("");
+    }
+  }
+  return (
+    <article className="bg-bg-card border border-red-500/30 rounded-xl p-5">
+      <header className="flex flex-wrap items-center justify-between gap-2">
+        <div>
+          <h3 className="text-lg font-bold text-text-primary">Weekly audit · {a.business}</h3>
+          <p className="text-xs text-text-muted">Week of {a.weekStart} · summary held until this is fixed</p>
+        </div>
+        <span className="px-2 py-0.5 rounded-full text-xs font-medium bg-red-500/15 text-red-400">Needs attention</span>
+      </header>
+      <ul className="mt-3 list-disc pl-5 space-y-1 text-sm text-text-secondary">
+        {a.problems.map((p, i) => <li key={i}>{p}</li>)}
+      </ul>
+      <div className="mt-4 flex flex-wrap gap-2">
+        <button type="button" disabled={Boolean(busy)} onClick={() => act("recheck")} className={`${btn} bg-accent text-accent-ink hover:bg-accent-light`}>{busy === "recheck" ? "Checking… (up to a minute)" : "Recheck"}</button>
+        <button type="button" disabled={Boolean(busy)} onClick={() => act("send")} className={`${btn} border border-border text-text-secondary hover:text-text-primary`}>{busy === "send" ? "Sending…" : "Send summary anyway"}</button>
+      </div>
+      {msg && <p role="status" className="mt-2 text-sm text-text-secondary">{msg}</p>}
     </article>
   );
 }

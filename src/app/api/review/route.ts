@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { getSupabaseAdmin } from "@/lib/supabase";
 import { draftCards, type Svc } from "@/lib/review";
 import { buildServiceViews } from "@/lib/portal-view";
+import { alertCards } from "@/lib/weekly-audit";
 
 export const dynamic = "force-dynamic";
 
@@ -11,7 +12,11 @@ export async function GET(request: NextRequest) {
   const { data: clients, error } = await sb.from("clients").select("slug, name, services");
   if (error) return NextResponse.json({ error: error.message }, { status: 500 });
   const cards = draftCards((clients || []) as { slug: string; name: string; services: Record<string, Svc> }[]);
-  if (!cards.length) return NextResponse.json({ cards: [] });
+  // Weekly audit problems: summaries held until Vince rechecks or sends anyway.
+  const { data: auditRows } = await sb.from("weekly_audits").select("slug, week_start, status, resolved_at, checks").eq("status", "attention").is("resolved_at", null);
+  const names = Object.fromEntries((clients || []).map((c) => [c.slug as string, c.name as string]));
+  const alerts = alertCards((auditRows || []) as Parameters<typeof alertCards>[0], names);
+  if (!cards.length) return NextResponse.json({ cards: [], alerts });
 
   const slugs = [...new Set(cards.map((c) => c.slug))];
   const { data: cfgs } = await sb.from("client_configs").select("slug, config").in("slug", slugs);
@@ -20,6 +25,7 @@ export async function GET(request: NextRequest) {
   const origin = process.env.NEXT_PUBLIC_SITE_URL || request.nextUrl.origin;
 
   return NextResponse.json({
+    alerts,
     cards: cards.map((card) => {
       const config = cfgBySlug.get(card.slug) || {};
       const views = buildServiceViews({ [card.service]: svcBySlug.get(card.slug)?.[card.service] || {} } as never, config, card.slug, origin, Date.now(), { includeDrafts: true });

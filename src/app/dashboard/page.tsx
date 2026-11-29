@@ -33,7 +33,7 @@ export default function DashboardPage() {
     if (new URLSearchParams(window.location.search).get("view") === "review") setView("review");
     fetch("/api/review")
       .then((r) => (r.ok ? r.json() : { cards: [] }))
-      .then((d) => setReviewCount((d.cards || []).filter((c: { kind: string }) => c.kind === "review").length))
+      .then((d) => setReviewCount((d.cards || []).filter((c: { kind: string }) => c.kind === "review").length + (d.alerts || []).length))
       .catch(() => {});
   }, []);
 
