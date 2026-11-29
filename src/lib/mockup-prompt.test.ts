@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { randomBytes } from "node:crypto";
-import { extractFacts, buildMockupPrompt, sanitizeMockupHtml, newMockupId, isMockupId, MOCKUP_MAX_BYTES } from "./mockup-prompt.ts";
+import { extractFacts, buildMockupPrompt, sanitizeMockupHtml, newMockupId, isMockupId, MOCKUP_MAX_BYTES, MOCKUP_CSP, mockupState, isStaleBuild } from "./mockup-prompt.ts";
 
 const PAGE = `<html><head><title>Summit HVAC | Denver Heating</title><meta property="og:site_name" content="Summit HVAC"></head>
 <body><img src="/img/team.jpg"><img src="data:image/png;base64,xx"><img src="https://cdn.summit.com/van.png">
@@ -61,4 +61,39 @@ test("decodes &amp; in image URLs and trims the business name", () => {
   const f = extractFacts(html, "", "https://northwind-aviation.com/");
   assert.equal(f.name, "Northwind Aviation");
   assert.deepEqual(f.images, ["https://northwind-aviation.com/_next/image?url=%2Flogo.jpg&w=640&q=75"]);
+});
+
+test("in-page, phone and email links stay in place; only outside links open a new tab", () => {
+  const out = sanitizeMockupHtml('<!doctype html><html><body><a href="#contact">c</a><a href="tel:+17205550101">t</a><a href="mailto:a@b.co">m</a><a href="https://x.com" target="_self">x</a></body></html>')!;
+  assert.match(out, /<a href="#contact">/);
+  assert.match(out, /<a href="tel:\+17205550101">/);
+  assert.match(out, /<a href="mailto:a@b\.co">/);
+  assert.match(out, /<a href="https:\/\/x\.com" target="_blank" rel="nofollow noopener">/);
+});
+
+test("mockup CSP blocks sending data out and form posts, allows fonts, images and Tailwind", () => {
+  assert.match(MOCKUP_CSP, /^sandbox allow-scripts/);
+  assert.match(MOCKUP_CSP, /connect-src 'none'/);
+  assert.match(MOCKUP_CSP, /form-action 'none'/);
+  assert.match(MOCKUP_CSP, /default-src 'none'/);
+  assert.match(MOCKUP_CSP, /script-src[^;]*https:\/\/cdn\.tailwindcss\.com/);
+  assert.match(MOCKUP_CSP, /font-src https:\/\/fonts\.gstatic\.com/);
+  assert.equal(/allow-same-origin|allow-forms|allow-top-navigation/.test(MOCKUP_CSP), false);
+});
+
+test("a build stuck past 15 minutes counts as failed", () => {
+  const now = Date.parse("2026-11-29T12:00:00Z");
+  const row = (status: "building" | "ready" | "failed", minsAgo: number, expiresInDays = 60) => ({
+    status,
+    created_at: new Date(now - minsAgo * 60_000).toISOString(),
+    expires_at: new Date(now + expiresInDays * 86_400_000).toISOString(),
+  });
+  assert.equal(mockupState(row("building", 3), now), "building");
+  assert.equal(mockupState(row("building", 16), now), "gone");
+  assert.equal(mockupState(row("ready", 3), now), "ready");
+  assert.equal(mockupState(row("ready", 3, -1), now), "gone");
+  assert.equal(mockupState(row("failed", 1), now), "gone");
+  assert.equal(isStaleBuild(row("building", 16), now), true);
+  assert.equal(isStaleBuild(row("building", 14), now), false);
+  assert.equal(isStaleBuild(row("ready", 60), now), false);
 });

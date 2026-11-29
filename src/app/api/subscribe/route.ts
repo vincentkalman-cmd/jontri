@@ -155,6 +155,10 @@ export async function POST(request: NextRequest) {
 
     if (data.source === "site-score") return sendFixPlan(request, data.email, data.token);
 
+    // Contact and checklist now email the address given, so cap how often one visitor can trigger that.
+    const limited = rateLimit(request, { limit: 5, windowMs: 10 * 60_000 });
+    if (limited) return limited;
+
     const body = new URLSearchParams();
     body.append("email_address", data.email);
     if (data.name) body.append("first_name", data.name);

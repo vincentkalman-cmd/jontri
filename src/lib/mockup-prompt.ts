@@ -70,7 +70,43 @@ export function sanitizeMockupHtml(raw: string): string | null {
     .replace(/<base\b[^>]*>/gi, "")
     .replace(/<meta\b[^>]*http-equiv=["']?refresh["']?[^>]*>/gi, "")
     .replace(/<form\b[^>]*>/gi, '<form action="#" onsubmit="return false">')
-    .replace(/<a\b([^>]*)>/gi, (_m, attrs: string) => `<a${attrs.replace(/\s(target|rel)=("[^"]*"|'[^']*'|\S+)/gi, "")} target="_blank" rel="nofollow noopener">`);
+    .replace(/<a\b([^>]*)>/gi, (whole, attrs: string) => {
+      // In-page anchors, phone and email links stay as they are; outside links open a new tab.
+      const href = attrs.match(/\shref=["']?([^"'\s>]*)/i)?.[1] || "";
+      if (/^(#|tel:|mailto:)/i.test(href)) return whole;
+      return `<a${attrs.replace(/\s(target|rel)=("[^"]*"|'[^']*'|\S+)/gi, "")} target="_blank" rel="nofollow noopener">`;
+    });
+}
+
+/**
+ * Served with every mockup. Opaque-origin sandbox (no jontri.com cookies or storage), and nothing can be
+ * sent anywhere: no fetch/XHR, no form posts. Only Tailwind, Google Fonts and https images load.
+ */
+export const MOCKUP_CSP = [
+  "sandbox allow-scripts allow-popups allow-popups-to-escape-sandbox",
+  "default-src 'none'",
+  "script-src https://cdn.tailwindcss.com 'unsafe-inline'",
+  "style-src 'unsafe-inline' https://fonts.googleapis.com",
+  "font-src https://fonts.gstatic.com",
+  "img-src https: data:",
+  "connect-src 'none'",
+  "form-action 'none'",
+  "base-uri 'none'",
+].join("; ");
+
+const STALE_BUILD_MS = 15 * 60_000;
+
+type MockupStatusRow = { status: "building" | "ready" | "failed"; created_at: string; expires_at: string };
+
+/** A build still "building" after 15 minutes died with its server function; treat it as failed. */
+export function isStaleBuild(m: MockupStatusRow, nowMs: number): boolean {
+  return m.status === "building" && nowMs - Date.parse(m.created_at) > STALE_BUILD_MS;
+}
+
+/** What a mockup link should show right now. */
+export function mockupState(m: MockupStatusRow, nowMs: number): "ready" | "building" | "gone" {
+  if (Date.parse(m.expires_at) < nowMs || m.status === "failed" || isStaleBuild(m, nowMs)) return "gone";
+  return m.status;
 }
 
 export function newMockupId(randomBytes: (n: number) => Buffer): string {

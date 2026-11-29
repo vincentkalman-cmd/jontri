@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
-import { isMockupId } from "@/lib/mockup-prompt";
-import { getMockup } from "@/lib/mockup-store";
+import { isMockupId, MOCKUP_CSP } from "@/lib/mockup-prompt";
+import { getMockup, mockupStateNow } from "@/lib/mockup-store";
 
 export const dynamic = "force-dynamic";
 
@@ -9,13 +9,13 @@ export const dynamic = "force-dynamic";
 export async function GET(_request: Request, { params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   const m = isMockupId(id) ? await getMockup(id) : null;
-  if (!m || m.status !== "ready" || !m.html || Date.parse(m.expires_at) < Date.now()) {
+  if (!m || !m.html || mockupStateNow(m) !== "ready") {
     return new NextResponse("Not found", { status: 404, headers: { "Content-Type": "text/plain; charset=utf-8", "X-Robots-Tag": "noindex, nofollow" } });
   }
   return new NextResponse(m.html, {
     headers: {
       "Content-Type": "text/html; charset=utf-8",
-      "Content-Security-Policy": "sandbox allow-scripts allow-popups allow-popups-to-escape-sandbox",
+      "Content-Security-Policy": MOCKUP_CSP,
       "X-Robots-Tag": "noindex, nofollow",
       "Referrer-Policy": "no-referrer",
       "Cache-Control": "no-store",
