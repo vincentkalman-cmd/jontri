@@ -15,6 +15,7 @@ import NewClientModal from "./_components/clients/NewClientModal";
 import DeployModal from "./_components/deploy/DeployModal";
 import QuickDeployModal from "./_components/deploy/QuickDeployModal";
 import { OutreachDashboard } from "./_components/outreach/OutreachDashboard";
+import { LeadsPanel } from "./_components/leads/LeadsPanel";
 import type { Tier } from "@/lib/tiers";
 
 import type { DashboardClient as Client } from "@/lib/dashboard-client";
@@ -150,6 +151,7 @@ export default function DashboardPage() {
 
           {/* Outreach View */}
           {view === "outreach" && <OutreachDashboard />}
+          {view === "leads" && <LeadsPanel />}
 
           {/* Modals */}
           {deployService && (

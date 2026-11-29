@@ -1,6 +1,6 @@
 "use client";
 
-export type DashboardView = "packages" | "automations" | "clients" | "outreach";
+export type DashboardView = "packages" | "automations" | "clients" | "leads" | "outreach";
 
 interface DashboardHeaderProps {
   view: DashboardView;
@@ -14,6 +14,7 @@ const TABS: { key: DashboardView; label: string }[] = [
   { key: "packages", label: "Packages" },
   { key: "automations", label: "A La Carte" },
   { key: "clients", label: "Clients" },
+  { key: "leads", label: "Leads" },
   { key: "outreach", label: "Outreach" },
 ];
 
