@@ -25,7 +25,7 @@ export default function DashboardPage() {
   const router = useRouter();
   const [clients, setClients] = useState<Client[]>([]);
   const [loading, setLoading] = useState(true);
-  const [view, setView] = useState<DashboardView>("packages");
+  const [view, setView] = useState<DashboardView>("clients");
   const [reviewCount, setReviewCount] = useState(0);
 
   // Drafts waiting for review: count on the tab; ?view=review (from the "drafts ready" email) opens the tab.
