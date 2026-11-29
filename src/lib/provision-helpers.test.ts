@@ -164,3 +164,13 @@ test("inbound reply: AI answers, or the call is transferred to the off-hours num
   assert.deepEqual(inboundReply(false, "asst_1", "+17205550100"), { destination: { type: "number", number: "+17205550100" } });
   assert.deepEqual(inboundReply(false, "asst_1", ""), { assistantId: "asst_1" }, "no number -> AI answers");
 });
+
+test("voice prompt includes owner instructions as rules, after the business info", () => {
+  const p = buildVoicePrompt({ businessName: "Acme HVAC", clientSlug: "acme", knowledgeBase: "We fix furnaces.", instructions: "Never quote prices.\n\nAlways offer a free estimate." });
+  assert.match(p, /Instructions from the business \(always follow these\):\nNever quote prices\.\n\nAlways offer a free estimate\./);
+  assert.ok(p.indexOf("Instructions from the business") > p.indexOf("We fix furnaces."));
+});
+
+test("voice prompt has no instructions section when there are none", () => {
+  assert.doesNotMatch(buildVoicePrompt({ businessName: "Acme", clientSlug: "a" }), /Instructions from the business/);
+});

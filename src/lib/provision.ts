@@ -8,6 +8,8 @@ import { pageText } from "@/lib/page-text";
 import { auditHtml } from "@/lib/site-audit";
 import { analyzeAiSeo } from "@/lib/ai-seo";
 import { upsertAssistant, resolveVapiKey } from "@/lib/vapi";
+import Anthropic from "@anthropic-ai/sdk";
+import { parseRevisedFixes, parseRevisedStrings } from "@/lib/review";
 
 export type ProvisionStatus = "active" | "needs_setup" | "manual" | "error";
 
@@ -49,6 +51,27 @@ export function chatbotEmbedCode(origin: string, slug: string, color?: string): 
 
 type Cfg = Record<string, unknown>;
 const str = (v: unknown) => (typeof v === "string" ? v.trim() : "");
+
+/** Rewrite a report list following the owner's standing instructions. Null when unavailable or unusable. */
+async function reviseList(kind: "fixes" | "strings", items: unknown[], instructions: string): Promise<unknown[] | null> {
+  const key = process.env.ANTHROPIC_API_KEY;
+  if (!key || !instructions || items.length === 0) return null;
+  try {
+    const anthropic = new Anthropic({ apiKey: key, timeout: 45_000, maxRetries: 0 });
+    const shape = kind === "fixes" ? '[{"label": string, "fix": string}]' : "[string]";
+    const msg = await anthropic.messages.create({
+      model: "claude-sonnet-5-5",
+      max_tokens: 2000,
+      system: `You edit a client-facing website report list. Follow the owner's instructions. Keep it accurate to the original findings; never invent new problems. Return ONLY a JSON array shaped ${shape}, at most 8 items.`,
+      messages: [{ role: "user", content: `Owner instructions:\n${instructions}\n\nCurrent list (JSON):\n${JSON.stringify(items)}` }],
+    });
+    const text = msg.content.map((b) => (b.type === "text" ? b.text : "")).join("");
+    return kind === "fixes" ? parseRevisedFixes(text) : parseRevisedStrings(text);
+  } catch (e) {
+    console.error("reviseList failed:", e instanceof Error ? e.message : e);
+    return null;
+  }
+}
 
 async function fetchKnowledge(websiteUrl: string): Promise<string> {
   const url = normalizeUserUrl(websiteUrl);
@@ -102,6 +125,7 @@ async function provisionVoiceAgent(slug: string, cfg: Cfg): Promise<ProvisionRes
       businessHours: str(cfg.businessHours),
       transferNumber: str(cfg.transferNumber),
       knowledgeBase: knowledge,
+      instructions: str(cfg.ownerInstructions),
       clientSlug: slug,
     },
     str(cfg.assistantId) || undefined,
@@ -132,11 +156,19 @@ async function provisionSeoAudit(cfg: Cfg): Promise<ProvisionResult> {
       .slice(0, 8)
       .map((c) => ({ label: c.label, fix: c.fix }));
     const passed = audit.checks.filter((c) => c.pass).length;
+    const instructions = str(cfg.ownerInstructions);
+    let finalFixes = fixes;
+    let note = "";
+    if (instructions) {
+      const revised = await reviseList("fixes", fixes, instructions);
+      if (revised) finalFixes = revised as typeof fixes;
+      else note = " Your note couldn't be applied this time; the standard fix list is shown.";
+    }
     return {
       service: "seo-audit",
       status: "active",
-      detail: `Audit complete: passed ${passed} of ${audit.checks.length} checks. Google SEO ${audit.scores.seo}/100.`,
-      configPatch: { audit: { scores: audit.scores, passed, total: audit.checks.length, fixes, checkedAt: new Date().toISOString() } },
+      detail: `Audit complete: passed ${passed} of ${audit.checks.length} checks. Google SEO ${audit.scores.seo}/100.${note}`,
+      configPatch: { audit: { scores: audit.scores, passed, total: audit.checks.length, fixes: finalFixes, checkedAt: new Date().toISOString() } },
       scores: audit.scores,
     };
   } catch {
@@ -154,11 +186,20 @@ async function provisionAiSeo(cfg: Cfg): Promise<ProvisionResult> {
   });
   if (!r.ok) return { service: "ai-seo", status: "error", detail: `AI search analysis failed: ${r.error}` };
   const score = Number(r.analysis.overall_score) || 0;
+  const instructions = str(cfg.ownerInstructions);
+  let analysis = r.analysis;
+  let note = "";
+  const recs = Array.isArray(r.analysis.top_recommendations) ? r.analysis.top_recommendations : [];
+  if (instructions && recs.length) {
+    const revised = await reviseList("strings", recs, instructions);
+    if (revised) analysis = { ...r.analysis, top_recommendations: revised } as typeof r.analysis;
+    else note = " Your note couldn't be applied this time; the standard recommendations are shown.";
+  }
   return {
     service: "ai-seo",
     status: "active",
-    detail: `AI search analysis complete: ${score}/10 visibility.`,
-    configPatch: { analysis: r.analysis, checkedAt: new Date().toISOString() },
+    detail: `AI search analysis complete: ${score}/10 visibility.${note}`,
+    configPatch: { analysis, checkedAt: new Date().toISOString() },
     aiScore: score,
   };
 }

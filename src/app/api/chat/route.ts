@@ -73,6 +73,7 @@ export async function POST(request: NextRequest) {
   const servicesOffered = chatbotConfig.servicesOffered || "";
   const bookingUrl = chatbotConfig.bookingUrl || "";
   const industry = chatbotConfig.industry || client.industry || "";
+  const ownerInstructions = typeof chatbotConfig.ownerInstructions === "string" ? chatbotConfig.ownerInstructions.slice(0, 4000) : "";
 
   const systemPrompt = `You are the AI assistant for ${businessName}${industry ? `, a ${industry} company` : ""}.
 
@@ -85,6 +86,7 @@ IMPORTANT RULES:
 - Never make up information. If you don't know something specific, say you'll have someone from the team follow up.
 - Be warm and helpful, not pushy.
 
+${ownerInstructions ? `Instructions from the business (always follow these):\n${ownerInstructions}\n` : ""}
 ${servicesOffered ? `Services offered:\n${servicesOffered}\n` : ""}
 ${knowledge ? `Here is detailed information about the business scraped from their website. Use this to answer questions accurately:\n\n${knowledge}` : "No website data available. Answer based on the business name and industry only."}`;
 
