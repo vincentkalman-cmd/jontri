@@ -11,6 +11,9 @@ import {
   mockupReadyEmail,
   mockupFailedEmail,
   ownerMockupLeadEmail,
+  ownerPaymentEmail,
+  clientPaymentLinkEmail,
+  formatUsd,
 } from "./lifecycle-emails.ts";
 
 test("welcome email links the portal and booking page and lists needs", () => {
@@ -105,4 +108,29 @@ test("owner mockup lead email says what happened", () => {
   assert.match(ownerMockupLeadEmail({ email: "a@b.co", site: "b.co", outcome: "ready", url: "https://jontri.com/mockup/abc", dashboardUrl: "d" }).html, /href="https:\/\/jontri\.com\/mockup\/abc"/);
   assert.match(ownerMockupLeadEmail({ email: "a@b.co", site: "b.co", outcome: "capped", dashboardUrl: "d" }).html, /daily cap/i);
   assert.match(ownerMockupLeadEmail({ email: "a@b.co", site: "b.co", outcome: "failed", dashboardUrl: "d" }).subject, /b\.co/);
+});
+
+test("formatUsd: whole dollars without cents, commas", () => {
+  assert.equal(formatUsd(75_000), "$750");
+  assert.equal(formatUsd(150_000), "$1,500");
+  assert.equal(formatUsd(1250), "$12.50");
+});
+
+test("owner payment emails: paid shows the amount; failed and canceled say so; all escaped", () => {
+  const paid = ownerPaymentEmail({ kind: "paid", business: "Acme <HVAC>", amountCents: 75_000, dashboardUrl: "https://jontri.com/dashboard" });
+  assert.match(paid.subject, /Acme <HVAC> paid \$750/);
+  assert.match(paid.html, /Acme &lt;HVAC&gt;/);
+  assert.doesNotMatch(paid.html, /<HVAC>/);
+  assert.match(paid.html, /https:\/\/jontri.com\/dashboard/);
+  assert.match(ownerPaymentEmail({ kind: "failed", business: "Acme", dashboardUrl: "x" }).subject, /Payment failed: Acme/);
+  assert.match(ownerPaymentEmail({ kind: "canceled", business: "Acme", dashboardUrl: "x" }).subject, /Acme canceled/);
+  assert.doesNotMatch(ownerPaymentEmail({ kind: "paid", business: "A\r\nBcc: x", dashboardUrl: "x" }).subject, /[\r\n]/);
+});
+
+test("client payment link email: price, pay link to the portal, escaped name", () => {
+  const e = clientPaymentLinkEmail({ contactName: "Dana <b>", business: "Acme", monthlyDollars: 4000, payUrl: "https://jontri.com/p/tok?pay=1" });
+  assert.match(e.subject, /\$4,000\/mo/);
+  assert.match(e.html, /href="https:\/\/jontri.com\/p\/tok\?pay=1"/);
+  assert.match(e.html, /Dana &lt;b&gt;/);
+  assert.match(e.html, /Pay now/);
 });

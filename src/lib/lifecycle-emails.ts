@@ -1,5 +1,45 @@
 /** Lifecycle email templates. Pure — no app imports. All inputs are escaped. */
 
+export function formatUsd(cents: number): string {
+  const whole = cents % 100 === 0;
+  return `$${(cents / 100).toLocaleString("en-US", { minimumFractionDigits: whole ? 0 : 2, maximumFractionDigits: 2 })}`;
+}
+
+export function ownerPaymentEmail(p: { kind: "paid" | "failed" | "canceled"; business: string; amountCents?: number; dashboardUrl: string }) {
+  const amount = typeof p.amountCents === "number" && p.amountCents > 0 ? formatUsd(p.amountCents) : "";
+  const copy = {
+    paid: {
+      subject: `💰 ${p.business} paid${amount ? ` ${amount}` : ""}`,
+      title: `${esc(p.business)} paid${amount ? ` ${amount}` : ""}`,
+      body: "<p>Their subscription is active. They're marked Paid in your dashboard.</p>",
+    },
+    failed: {
+      subject: `⚠️ Payment failed: ${p.business}`,
+      title: `Payment failed: ${esc(p.business)}`,
+      body: "<p>Stripe will retry the card and email them. They're marked Past due until it goes through.</p>",
+    },
+    canceled: {
+      subject: `${p.business} canceled their plan`,
+      title: `${esc(p.business)} canceled`,
+      body: "<p>Their subscription has ended. Their services are still running. Pause them in the dashboard if you want to.</p>",
+    },
+  }[p.kind];
+  return { subject: subj(copy.subject), html: shell(copy.title, `${copy.body}\n${button(p.dashboardUrl, "Open the dashboard")}`) };
+}
+
+export function clientPaymentLinkEmail(p: { contactName: string; business: string; monthlyDollars: number; payUrl: string }) {
+  const price = formatUsd(p.monthlyDollars * 100);
+  return {
+    subject: subj(`Your Jontri plan is ready: ${price}/mo`),
+    html: shell(
+      "Your plan is ready",
+      `<p>Hi ${esc(p.contactName || "there")},</p>
+<p>Your Jontri plan for ${esc(p.business)} is ready at <strong>${price}/month</strong>. Pay securely through Stripe to get started. You can manage or cancel your plan any time from your portal.</p>
+${button(p.payUrl, "Pay now")}`,
+    ),
+  };
+}
+
 const esc = (v: string) =>
   v.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
 const subj = (v: string) => v.replace(/[\r\n]+/g, " ").slice(0, 150);

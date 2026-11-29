@@ -20,6 +20,7 @@ export interface DashboardClient {
   stage: Stage;
   portal_token: string;
   billing_status: string | null;
+  has_subscription: boolean;
   checklist: ChecklistItem[];
   notes: string;
   phoneNumber?: string;
@@ -47,12 +48,19 @@ export function toDashboardClient(row: Record<string, unknown>, extra: { onboard
     stage,
     portal_token: s(row.portal_token),
     billing_status: typeof row.billing_status === "string" ? row.billing_status : null,
+    has_subscription: typeof row.stripe_subscription_id === "string" && row.stripe_subscription_id !== "",
     checklist: Array.isArray(row.checklist) ? (row.checklist as ChecklistItem[]) : [],
     notes: s(row.notes),
     phoneNumber: typeof extra.phoneNumber === "string" && extra.phoneNumber ? extra.phoneNumber : undefined,
     schedule: extra.schedule && typeof extra.schedule === "object" && !Array.isArray(extra.schedule) ? (extra.schedule as Record<string, unknown>) : undefined,
     transferNumber: typeof extra.transferNumber === "string" && extra.transferNumber ? extra.transferNumber : undefined,
   };
+}
+
+const BILLING_LABELS: Record<string, string> = { unpaid: "Unpaid", paid: "Paid", past_due: "Past due", canceled: "Canceled" };
+
+export function billingLabel(status: string | null): string | null {
+  return status ? BILLING_LABELS[status] || null : null;
 }
 
 export function groupByStage(clients: DashboardClient[]) {

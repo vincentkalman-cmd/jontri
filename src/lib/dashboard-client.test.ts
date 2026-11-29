@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { toDashboardClient, groupByStage } from "./dashboard-client.ts";
+import { toDashboardClient, groupByStage, billingLabel } from "./dashboard-client.ts";
 
 const row = { name: "A", slug: "a", industry: "HVAC", description: "", contact_name: "Dana", contact_email: "d@x.co", contact_phone: "1", services: {}, created_at: "2026-11-28", status: "active", stage: "kickoff", portal_token: "t".repeat(32), billing_status: "unpaid", checklist: [], notes: "" };
 
@@ -30,4 +30,18 @@ test("dashboard client carries the stored schedule and transfer number when pres
   const d = toDashboardClient({ slug: "a" }, { schedule: "junk", transferNumber: 5 });
   assert.equal(d.schedule, undefined);
   assert.equal(d.transferNumber, undefined);
+});
+
+test("has_subscription reflects a stored Stripe subscription id", () => {
+  assert.equal(toDashboardClient(row).has_subscription, false);
+  assert.equal(toDashboardClient({ ...row, stripe_subscription_id: "sub_1" }).has_subscription, true);
+});
+
+test("billing labels", () => {
+  assert.equal(billingLabel("unpaid"), "Unpaid");
+  assert.equal(billingLabel("paid"), "Paid");
+  assert.equal(billingLabel("past_due"), "Past due");
+  assert.equal(billingLabel("canceled"), "Canceled");
+  assert.equal(billingLabel(null), null);
+  assert.equal(billingLabel("weird"), null);
 });
