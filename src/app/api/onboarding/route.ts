@@ -9,6 +9,7 @@ import { validateIntake, buildServiceConfigs, slugify, uniqueSlug, looksLikeBot 
 import { newPortalToken, portalUrl, buildChecklist, clientNeeds, STAGE_LABELS, type Stage } from "@/lib/lifecycle";
 import { ownerNewSignupEmail, clientWelcomeEmail } from "@/lib/lifecycle-emails";
 import { recordLead } from "@/lib/lead-store";
+import { createCheckoutForClient } from "@/lib/billing-store";
 
 // POST /api/onboarding — public sign-up: validate, accept terms, create the client + private portal, send emails.
 export async function POST(request: NextRequest) {
@@ -105,5 +106,20 @@ export async function POST(request: NextRequest) {
     recordLead({ email: d.email, name: d.contactName, phone: d.phone, company: d.businessName, source: "signup", summary: `Signed up: ${packageName}`, data: { slug, packageId: d.packageId } }),
   ]);
 
-  return NextResponse.json({ portalUrl: link, stage });
+  // Tier 1/2: send them straight to Stripe Checkout. Any failure just leaves them Unpaid with a Finish payment button.
+  let checkoutUrl: string | undefined;
+  if (!isCustom) {
+    const r = await createCheckoutForClient(
+      {
+        slug, name: d.businessName, contact_email: d.email, tier_id: tier ? tier.id : null,
+        monthly_rate: tier ? Math.round(tier.monthlyRateCents / 100) : 0, billing_status: "unpaid",
+        stripe_customer_id: null, stripe_subscription_id: null,
+      },
+      link,
+    );
+    if ("url" in r) checkoutUrl = r.url;
+    else if (r.status !== 503) console.error(`onboarding: checkout for ${slug} not created: ${r.error}`);
+  }
+
+  return NextResponse.json({ portalUrl: link, stage, ...(checkoutUrl ? { checkoutUrl } : {}) });
 }

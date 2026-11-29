@@ -37,7 +37,7 @@ export function OnboardingForm() {
   const [agreed, setAgreed] = useState(false);
   const [error, setError] = useState("");
   const [submitting, setSubmitting] = useState(false);
-  const [done, setDone] = useState<{ portalUrl: string; stage: string } | null>(null);
+  const [done, setDone] = useState<{ portalUrl: string; stage: string; checkoutUrl?: string } | null>(null);
   // Spam trap: when the form opened, and a hidden field only bots fill in.
   const openedAt = useRef(0);
   const trapRef = useRef<HTMLInputElement>(null);
@@ -79,6 +79,7 @@ export function OnboardingForm() {
       setError(msg);
       return;
     }
+    let redirecting = false;
     setSubmitting(true);
     setError("");
     try {
@@ -96,11 +97,16 @@ export function OnboardingForm() {
         setError(data.error || "Something went wrong. Please try again.");
         return;
       }
+      if (typeof data.checkoutUrl === "string" && data.checkoutUrl.startsWith("https://")) {
+        redirecting = true;
+        window.location.assign(data.checkoutUrl);
+        return;
+      }
       setDone(data);
     } catch {
       setError("Couldn't reach us. Check your connection and try again.");
     } finally {
-      setSubmitting(false);
+      if (!redirecting) setSubmitting(false);
     }
   }
 
