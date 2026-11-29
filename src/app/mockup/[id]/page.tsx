@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { isMockupId } from "@/lib/mockup-prompt";
-import { getMockup } from "@/lib/mockup-store";
+import { getMockup, isExpired } from "@/lib/mockup-store";
 import { BOOKING_URL } from "@/lib/constants";
 import { mockupBtn } from "./ui";
 
@@ -11,7 +11,7 @@ export const metadata: Metadata = { title: "Your website concept · Jontri", rob
 export default async function MockupPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   const m = isMockupId(id) ? await getMockup(id) : null;
-  if (!m || m.status === "failed" || Date.parse(m.expires_at) < Date.now()) notFound();
+  if (!m || m.status === "failed" || isExpired(m)) notFound();
 
   if (m.status === "building") {
     return (

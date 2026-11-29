@@ -81,3 +81,7 @@ export async function runMockupJob(p: { id: string; email: string; url: URL; ori
     ]);
   }
 }
+
+export function isExpired(m: Pick<MockupRow, "expires_at">): boolean {
+  return Date.parse(m.expires_at) < Date.now();
+}
