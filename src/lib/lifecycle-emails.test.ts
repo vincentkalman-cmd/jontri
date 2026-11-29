@@ -14,6 +14,9 @@ import {
   ownerPaymentEmail,
   clientPaymentLinkEmail,
   formatUsd,
+  ownerDraftsReadyEmail,
+  clientServiceReadyEmail,
+  ownerPhoneChoiceEmail,
 } from "./lifecycle-emails.ts";
 
 test("welcome email links the portal and booking page and lists needs", () => {
@@ -139,4 +142,29 @@ test("owner duplicate-subscription alert says what to do", () => {
   const e = ownerPaymentEmail({ kind: "duplicate", business: "Acme", amountCents: 150_000, dashboardUrl: "x" });
   assert.match(e.subject, /double subscription: Acme/i);
   assert.match(e.html, /refund/i);
+});
+
+test("drafts-ready email counts drafts, waiting and failed, and links the Review tab", () => {
+  const e = ownerDraftsReadyEmail({ business: "Acme <x>", drafts: 3, waiting: 1, failed: 0, reviewUrl: "https://jontri.com/dashboard?view=review" });
+  assert.match(e.subject, /Acme <x>: 3 drafts ready to review/);
+  assert.match(e.html, /1 waiting on the client/);
+  assert.doesNotMatch(e.html, /failed/);
+  assert.match(e.html, /Acme &lt;x&gt;/);
+  assert.match(e.html, /view=review/);
+});
+
+test("service-ready email names the service and the next step", () => {
+  const chat = clientServiceReadyEmail({ contactName: "Dana", business: "Acme", serviceKey: "chatbot", portalUrl: "https://jontri.com/p/t" });
+  assert.match(chat.subject, /AI Chatbot is ready/);
+  assert.match(chat.html, /add the chatbot code/i);
+  const voice = clientServiceReadyEmail({ contactName: "Dana", business: "Acme", serviceKey: "voice-agent", portalUrl: "https://jontri.com/p/t" });
+  assert.match(voice.html, /choose how calls reach/i);
+  assert.match(voice.html, /href="https:\/\/jontri.com\/p\/t"/);
+});
+
+test("phone choice email says which choice and to get the number", () => {
+  const e = ownerPhoneChoiceEmail({ business: "Acme", choice: "keep", dashboardUrl: "https://jontri.com/dashboard" });
+  assert.match(e.subject, /Acme/);
+  assert.match(e.html, /keep their current number/i);
+  assert.match(e.html, /Get phone number/);
 });

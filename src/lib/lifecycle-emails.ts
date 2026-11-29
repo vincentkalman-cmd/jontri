@@ -32,6 +32,39 @@ export function ownerPaymentEmail(p: { kind: "paid" | "failed" | "canceled" | "d
   return { subject: subj(copy.subject), html: shell(copy.title, `${copy.body}\n${button(p.dashboardUrl, "Open the dashboard")}`) };
 }
 
+export function ownerDraftsReadyEmail(p: { business: string; drafts: number; waiting: number; failed: number; reviewUrl: string }) {
+  const parts = [`${p.drafts} draft${p.drafts === 1 ? "" : "s"} ready to review`];
+  if (p.waiting) parts.push(`${p.waiting} waiting on the client`);
+  if (p.failed) parts.push(`${p.failed} failed to build`);
+  return {
+    subject: subj(`${p.business}: ${parts[0]}`),
+    html: shell(`${esc(p.business)} is built`, `<p>${parts.map(esc).join(" · ")}.</p>\n<p>Nothing reaches the client until you approve it.</p>\n${button(p.reviewUrl, "Open the Review tab")}`),
+  };
+}
+
+const READY_NEXT: Record<string, { label: string; next: string }> = {
+  chatbot: { label: "AI Chatbot", next: "Add the chatbot code from your portal to your website, or reply to this email and we'll do it for you." },
+  "voice-agent": { label: "AI receptionist", next: "Open your portal to choose how calls reach your AI receptionist: keep your current number or get a new one." },
+  "seo-audit": { label: "SEO audit", next: "Your scores and the top fixes are in your portal." },
+  "ai-seo": { label: "AI search report", next: "Your AI search score and recommendations are in your portal." },
+};
+
+export function clientServiceReadyEmail(p: { contactName: string; business: string; serviceKey: string; portalUrl: string }) {
+  const r = READY_NEXT[p.serviceKey] || { label: p.serviceKey.replace(/-/g, " "), next: "Details are in your portal." };
+  return {
+    subject: subj(`Your ${r.label} is ready`),
+    html: shell(`Your ${esc(r.label)} is ready`, `<p>Hi ${esc(p.contactName || "there")},</p>\n<p>${esc(r.label)} for ${esc(p.business)} is ready. ${esc(r.next)}</p>\n${button(p.portalUrl, "Open your portal")}`),
+  };
+}
+
+export function ownerPhoneChoiceEmail(p: { business: string; choice: "keep" | "new"; dashboardUrl: string }) {
+  const what = p.choice === "keep" ? "keep their current number (they'll forward it to the AI number)" : "get a new number for the AI receptionist";
+  return {
+    subject: subj(`${p.business} chose their phone setup: get their AI number`),
+    html: shell(`${esc(p.business)}: phone setup`, `<p>They want to ${esc(what)}.</p>\n<p>Open the client and click <strong>Get phone number</strong> to buy their AI number.</p>\n${button(p.dashboardUrl, "Open the dashboard")}`),
+  };
+}
+
 export function clientPaymentLinkEmail(p: { contactName: string; business: string; monthlyDollars: number; payUrl: string }) {
   const price = formatUsd(p.monthlyDollars * 100);
   return {

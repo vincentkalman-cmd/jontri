@@ -1,7 +1,14 @@
 /** Client-facing view of deployed services. Allow-list only: never spread raw config. Pure — no app imports. */
+import type { Svc } from "./review";
+
+// Same rule as reviewState() in review.ts (kept inline: this module must stay import-free at runtime).
+const isVisibleToClient = (svc: Svc | undefined) => svc?.review === undefined || svc.review === "approved";
 
 export interface PortalServiceView {
   status: string;
+  /** False while the owner hasn't approved it: the client sees only that it's in progress. */
+  visible: boolean;
+  phoneChoice?: "keep" | "new";
   detail?: string;
   businessPhone?: string;
   businessHours?: string;
@@ -31,14 +38,21 @@ export function buildServiceViews(
   slug: string,
   origin: string,
   now: number = Date.now(),
+  opts: { includeDrafts?: boolean } = {},
 ): Record<string, PortalServiceView> {
   const views: Record<string, PortalServiceView> = {};
   for (const [key, svc] of Object.entries(services || {})) {
+    const visible = isVisibleToClient(svc as Svc);
+    if (!visible && !opts.includeDrafts) {
+      views[key] = { status: "pending", visible: false };
+      continue;
+    }
     const cfg = obj(config[key]);
     // svc.detail is written for the owner (e.g. "VAPI_API_KEY isn't set") — clients only see the status.
-    const v: PortalServiceView = { status: str(svc?.status, 30) || "pending" };
+    const v: PortalServiceView = { status: str(svc?.status, 30) || "pending", visible };
 
     if (key === "voice-agent") {
+      if (cfg.phoneChoice === "keep" || cfg.phoneChoice === "new") v.phoneChoice = cfg.phoneChoice;
       v.businessPhone = str(cfg.businessPhone, 40);
       v.businessHours = str(cfg.businessHours, 200);
       v.phoneNumber = str(cfg.phoneNumber, 40);

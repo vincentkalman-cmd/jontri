@@ -67,3 +67,41 @@ test("a newly bought AI number is flagged as activating for the client", () => {
   const later = buildServiceViews({ "voice-agent": { status: "active" } }, cfg, "x", "https://jontri.com", now + 3_600_000);
   assert.equal(later["voice-agent"].numberActivating, undefined);
 });
+
+test("drafts are hidden from the client: status only, no results", () => {
+  const v = buildServiceViews(
+    {
+      chatbot: { status: "active", review: "draft" } as never,
+      "seo-audit": { status: "active", review: "changes" } as never,
+      "voice-agent": { status: "active", review: "draft" } as never,
+    },
+    { "seo-audit": { audit: { scores: { seo: 50 }, fixes: [{ label: "a", fix: "b" }] } }, "voice-agent": { phoneNumber: "+17085550100", businessPhone: "x" } },
+    "acme",
+    "https://jontri.com",
+  );
+  assert.deepEqual(v.chatbot, { status: "pending", visible: false });
+  assert.deepEqual(v["seo-audit"], { status: "pending", visible: false });
+  assert.deepEqual(v["voice-agent"], { status: "pending", visible: false });
+});
+
+test("approved and legacy services show their results", () => {
+  const v = buildServiceViews(
+    { chatbot: { status: "active", review: "approved" } as never, "seo-audit": { status: "active" } },
+    { "seo-audit": { audit: { scores: { seo: 50 } } } },
+    "acme",
+    "https://jontri.com",
+  );
+  assert.equal(v.chatbot.visible, true);
+  assert.match(v.chatbot.embedCode || "", /client=acme/);
+  assert.deepEqual(v["seo-audit"].scores, { seo: 50 });
+});
+
+test("owner preview can include drafts; phone choice is passed through", () => {
+  const v = buildServiceViews(
+    { "voice-agent": { status: "active", review: "draft" } as never },
+    { "voice-agent": { businessPhone: "303", phoneChoice: "keep" } },
+    "acme", "https://jontri.com", Date.now(), { includeDrafts: true },
+  );
+  assert.equal(v["voice-agent"].businessPhone, "303");
+  assert.equal(v["voice-agent"].phoneChoice, "keep");
+});
