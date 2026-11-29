@@ -3,7 +3,8 @@ import nodemailer from "nodemailer";
 import { buildChecklistEmail } from "@/lib/checklistEmail";
 import { verifyDemoToken } from "@/lib/demo-token";
 import { demoSecret } from "@/lib/demo-cap";
-import { siteFixPlanEmail } from "@/lib/lifecycle-emails";
+import { siteFixPlanEmail, contactAutoReplyEmail } from "@/lib/lifecycle-emails";
+import { recordLead } from "@/lib/lead-store";
 import { sendMail } from "@/lib/mailer";
 import { rateLimit } from "@/lib/ratelimit";
 import { BOOKING_URL } from "@/lib/constants";
@@ -137,6 +138,7 @@ async function sendFixPlan(request: NextRequest, email: string, token: unknown) 
     }).then((r) => {
       if (!r.ok) console.error("Kit API error (site-score):", r.status);
     }),
+    recordLead({ email, company: demo.name, website: demo.site, source: "site-score", summary: `Scored ${demo.site}: trust ${scores.trust}, SEO ${scores.seo}, AI ${scores.ai}`, data: { scores } }),
   ]);
   if (sent.status !== "fulfilled" || !sent.value) {
     return NextResponse.json({ error: "Couldn't send your plan. Please try again." }, { status: 502 });
@@ -177,12 +179,21 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    // Only checklist sign-ups get the checklist; contact messages and
-    // site-score leads just notify us.
-    const wantsChecklist = data.source !== "contact" && data.source !== "site-score";
+    // Contact messages get an auto-reply; everything else here is a checklist sign-up.
+    // (Site-score leads return earlier, from sendFixPlan.)
+    const isContact = data.source === "contact";
     await Promise.allSettled([
-      wantsChecklist ? sendChecklistEmail(data) : Promise.resolve(),
+      isContact ? sendMail({ to: data.email, ...contactAutoReplyEmail({ bookingUrl: BOOKING_URL }) }) : sendChecklistEmail(data),
       sendNotificationEmail(data),
+      recordLead({
+        email: data.email,
+        name: data.name,
+        phone: data.phone,
+        company: data.company,
+        source: isContact ? "contact" : "checklist",
+        summary: isContact ? `Contact form: ${String(data.message || "").slice(0, 200)}` : "Downloaded the AI Readiness Checklist",
+        data: isContact ? { message: String(data.message || "").slice(0, 2000) } : {},
+      }),
     ]);
 
     return NextResponse.json({ success: true });

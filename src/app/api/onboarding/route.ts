@@ -8,6 +8,7 @@ import { TERMS_VERSION } from "@/lib/terms";
 import { validateIntake, buildServiceConfigs, slugify, uniqueSlug, looksLikeBot } from "@/lib/onboarding-intake";
 import { newPortalToken, portalUrl, buildChecklist, clientNeeds, STAGE_LABELS, type Stage } from "@/lib/lifecycle";
 import { ownerNewSignupEmail, clientWelcomeEmail } from "@/lib/lifecycle-emails";
+import { recordLead } from "@/lib/lead-store";
 
 // POST /api/onboarding — public sign-up: validate, accept terms, create the client + private portal, send emails.
 export async function POST(request: NextRequest) {
@@ -101,6 +102,7 @@ export async function POST(request: NextRequest) {
       to: d.email,
       ...clientWelcomeEmail({ contactName: d.contactName, businessName: d.businessName, portalUrl: link, bookingUrl: BOOKING_URL, needs: clientNeeds(checklist).map((n) => n.label), awaitingProposal: isCustom }),
     }),
+    recordLead({ email: d.email, name: d.contactName, phone: d.phone, company: d.businessName, source: "signup", summary: `Signed up: ${packageName}`, data: { slug, packageId: d.packageId } }),
   ]);
 
   return NextResponse.json({ portalUrl: link, stage });
