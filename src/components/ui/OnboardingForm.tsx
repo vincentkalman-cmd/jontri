@@ -34,6 +34,8 @@ export function OnboardingForm() {
   const [packageId, setPackageId] = useState<PackageId | "">("");
   const [details, setDetails] = useState<SetupDetails>(emptyDetails);
   const [acceptName, setAcceptName] = useState("");
+  const [pwd, setPwd] = useState("");
+  const [showPwd, setShowPwd] = useState(false);
   const [agreed, setAgreed] = useState(false);
   const [error, setError] = useState("");
   const [submitting, setSubmitting] = useState(false);
@@ -58,6 +60,7 @@ export function OnboardingForm() {
       if (fields.includes("servicesOffered") && !details.servicesOffered.trim()) return "Tell us what services you offer so your AI can answer correctly.";
       if (fields.includes("businessHours") && !details.businessHours.trim()) return "Please add your business hours.";
     }
+    if (s === 3 && pwd.length < 8) return "Create a password with at least 8 characters.";
     if (s === 3 && (!agreed || acceptName.trim().length < 2)) return "Type your full name and check the box to accept.";
     return "";
   }
@@ -88,6 +91,7 @@ export function OnboardingForm() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           ...biz, packageId, details, acceptName, agreed, termsVersion: TERMS_VERSION,
+          password: pwd,
           companyFax: trapRef.current?.value || "",
           formMs: Date.now() - openedAt.current,
         }),
@@ -119,7 +123,7 @@ export function OnboardingForm() {
         <h2 className="text-3xl font-extrabold tracking-[-0.03em] text-text-primary mb-3">You&apos;re in.</h2>
         <p className="text-text-secondary mb-6 max-w-md mx-auto">
           {done.stage === "proposal" ? "We'll put together your custom proposal. " : "Next step: book your kickoff call. "}
-          We just emailed your private portal link. You can also open it now and bookmark it.
+          You&apos;re signed in. We also emailed your private portal link. You can also open it now and bookmark it.
         </p>
         <a href={done.portalUrl} className={`${primaryBtn} ${focusRing}`}>
           Open my portal <LuArrowRight size={18} aria-hidden />
@@ -226,6 +230,15 @@ export function OnboardingForm() {
             <p className="mt-1">
               Package: <span className="text-text-primary">{PACKAGE_OPTIONS.find((p) => p.id === packageId)?.name}</span>
             </p>
+          </div>
+          <div>
+            <label htmlFor="ob-password" className="block text-sm font-medium text-text-secondary mb-2">Create a password (to sign in on jontri.com)</label>
+            <div className="relative">
+              <input id="ob-password" type={showPwd ? "text" : "password"} autoComplete="new-password" minLength={8} value={pwd} onChange={(e) => setPwd(e.target.value)} className={`${inputCls} pr-16`} placeholder="At least 8 characters" />
+              <button type="button" onClick={() => setShowPwd((s) => !s)} className={`absolute right-3 top-1/2 -translate-y-1/2 font-mono text-xs text-text-muted hover:text-text-primary transition-colors cursor-pointer rounded ${focusRing}`} aria-label={showPwd ? "Hide password" : "Show password"}>
+                {showPwd ? "HIDE" : "SHOW"}
+              </button>
+            </div>
           </div>
           <div className="max-h-64 overflow-y-auto rounded-2xl bg-bg-primary p-5 shadow-[inset_0_0_0_1px_rgba(255,255,255,0.1)] text-sm" tabIndex={0} aria-label="Service terms">
             <h3 className="text-text-primary font-bold mb-3">Service terms</h3>
