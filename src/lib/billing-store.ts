@@ -3,7 +3,7 @@ import { getSupabaseAdmin } from "@/lib/supabase";
 import { getStripe } from "@/lib/stripe";
 import { getTier } from "@/lib/tiers";
 import { sendMail } from "@/lib/mailer";
-import { checkoutParams, checkoutAmountCents, hasActiveSubscription, pickBillingTarget, type BillingAction } from "@/lib/billing";
+import { checkoutParams, checkoutAmountCents, hasActiveSubscription, pickBillingTarget, settleWithLiveStatus, checkoutOutcome, type BillingAction } from "@/lib/billing";
 import { ownerPaymentEmail } from "@/lib/lifecycle-emails";
 
 export const BILLING_COLUMNS = "slug, name, contact_email, tier_id, monthly_rate, billing_status, stripe_customer_id, stripe_subscription_id";
@@ -81,6 +81,14 @@ async function findTarget(subscriptionId: string, slug: string): Promise<Target 
   return pickBillingTarget(bySub, bySlug, subscriptionId);
 }
 
+/** The subscription's current status from Stripe, or null when Stripe isn't configured. Throws on API errors so the webhook retries. */
+async function liveSubscriptionStatus(subscriptionId: string): Promise<string | null> {
+  const stripe = getStripe();
+  if (!stripe || !subscriptionId) return null;
+  const sub = await stripe.subscriptions.retrieve(subscriptionId);
+  return sub.status;
+}
+
 /** Apply a planned webhook action. Owner emails only when the status actually changes. Throws on database errors so Stripe retries. */
 export async function applyBillingAction(a: BillingAction, origin: string): Promise<void> {
   if (a.kind === "ignore") return;
@@ -89,20 +97,33 @@ export async function applyBillingAction(a: BillingAction, origin: string): Prom
   const dashboardUrl = `${origin}/dashboard`;
 
   if (a.kind === "checkout-completed") {
-    const { data, error } = await sb
+    const { data: current, error: readError } = await sb.from("clients").select(TARGET_COLUMNS).eq("slug", a.slug).maybeSingle();
+    if (readError) throw new Error(readError.message);
+    if (!current) {
+      console.warn(`stripe: checkout completed for unknown client ${a.slug}`);
+      return;
+    }
+    const outcome = checkoutOutcome(current as Target, a.subscriptionId);
+    if (outcome === "same") return; // redelivery
+    if (outcome === "duplicate") {
+      // Keep the first subscription on record; Vince cancels and refunds the extra one in Stripe.
+      console.warn(`stripe: ${a.slug} completed a second checkout (${a.subscriptionId}) while ${current.stripe_subscription_id} is active`);
+      if (owner) await sendMail({ to: owner, ...ownerPaymentEmail({ kind: "duplicate", business: current.name, amountCents: a.amountCents, dashboardUrl }) });
+      return;
+    }
+    const { error } = await sb
       .from("clients")
       .update({ billing_status: "paid", stripe_subscription_id: a.subscriptionId, paid_at: new Date().toISOString(), ...(a.customerId ? { stripe_customer_id: a.customerId } : {}) })
-      .eq("slug", a.slug)
-      .select("name")
-      .maybeSingle();
+      .eq("slug", a.slug);
     if (error) throw new Error(error.message);
-    if (!data) console.warn(`stripe: checkout completed for unknown client ${a.slug}`);
-    else if (owner) await sendMail({ to: owner, ...ownerPaymentEmail({ kind: "paid", business: data.name, amountCents: a.amountCents, dashboardUrl }) });
+    if (owner) await sendMail({ to: owner, ...ownerPaymentEmail({ kind: "paid", business: current.name, amountCents: a.amountCents, dashboardUrl }) });
     return;
   }
 
   const target = await findTarget(a.subscriptionId, a.slug);
-  if (!target || target.billing_status === a.status) return;
+  if (!target) return;
+  a = settleWithLiveStatus(a, await liveSubscriptionStatus(a.subscriptionId));
+  if (target.billing_status === a.status) return;
   const patch: Record<string, unknown> = { billing_status: a.status };
   if (a.subscriptionId && !target.stripe_subscription_id) patch.stripe_subscription_id = a.subscriptionId;
   const { error } = await sb.from("clients").update(patch).eq("slug", target.slug);

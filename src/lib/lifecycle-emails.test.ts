@@ -134,3 +134,9 @@ test("client payment link email: price, pay link to the portal, escaped name", (
   assert.match(e.html, /Dana &lt;b&gt;/);
   assert.match(e.html, /Pay now/);
 });
+
+test("owner duplicate-subscription alert says what to do", () => {
+  const e = ownerPaymentEmail({ kind: "duplicate", business: "Acme", amountCents: 150_000, dashboardUrl: "x" });
+  assert.match(e.subject, /double subscription: Acme/i);
+  assert.match(e.html, /refund/i);
+});

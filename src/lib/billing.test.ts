@@ -4,6 +4,7 @@ import { createHmac } from "node:crypto";
 import {
   isBillingStatus, statusFromSubscription, fixedTierAmountCents, checkoutAmountCents, parseMonthlyDollars,
   hasActiveSubscription, checkoutParams, planStripeEvent, pickBillingTarget, verifyStripeSignature,
+  settleWithLiveStatus, checkoutOutcome,
 } from "./billing.ts";
 
 const t1 = { id: "tier-1", monthlyRateCents: 150_000 };
@@ -153,4 +154,25 @@ test("signature: wrong secret, tampered body, stale or missing header fail", () 
   assert.equal(verifyStripeSignature(body, null, secret, 1000), false);
   assert.equal(verifyStripeSignature(body, "garbage", secret, 1000), false);
   assert.equal(verifyStripeSignature(body, sign(body, 1000), "", 1000), false);
+});
+
+test("live subscription status wins over a stale event (late retry of an old failure)", () => {
+  const failed = { kind: "status" as const, status: "past_due" as const, subscriptionId: "sub_1", slug: "acme", notify: "failed" as const };
+  assert.deepEqual(settleWithLiveStatus(failed, "active"), { ...failed, status: "paid", notify: null });
+  const paid = { kind: "status" as const, status: "paid" as const, subscriptionId: "sub_1", slug: "acme", notify: null };
+  assert.deepEqual(settleWithLiveStatus(paid, "canceled"), { ...paid, status: "canceled", notify: "canceled" });
+  assert.deepEqual(settleWithLiveStatus(paid, "past_due"), { ...paid, status: "past_due", notify: "failed" });
+  // Unknown or unavailable live status: keep the event's own reading.
+  assert.deepEqual(settleWithLiveStatus(failed, "incomplete"), failed);
+  assert.deepEqual(settleWithLiveStatus(failed, null), failed);
+});
+
+test("checkout outcome: a second live subscription is flagged, a redelivery is a no-op", () => {
+  assert.equal(checkoutOutcome({ billing_status: "unpaid", stripe_subscription_id: null }, "sub_2"), "apply");
+  assert.equal(checkoutOutcome({ billing_status: "canceled", stripe_subscription_id: "sub_1" }, "sub_2"), "apply");
+  assert.equal(checkoutOutcome({ billing_status: "paid", stripe_subscription_id: "sub_1" }, "sub_2"), "duplicate");
+  assert.equal(checkoutOutcome({ billing_status: "past_due", stripe_subscription_id: "sub_1" }, "sub_2"), "duplicate");
+  assert.equal(checkoutOutcome({ billing_status: "paid", stripe_subscription_id: "sub_2" }, "sub_2"), "same");
+  // invoice.paid can land first and set paid without the id; checkout then fills it in.
+  assert.equal(checkoutOutcome({ billing_status: "paid", stripe_subscription_id: null }, "sub_2"), "apply");
 });

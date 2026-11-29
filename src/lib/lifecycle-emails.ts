@@ -5,7 +5,7 @@ export function formatUsd(cents: number): string {
   return `$${(cents / 100).toLocaleString("en-US", { minimumFractionDigits: whole ? 0 : 2, maximumFractionDigits: 2 })}`;
 }
 
-export function ownerPaymentEmail(p: { kind: "paid" | "failed" | "canceled"; business: string; amountCents?: number; dashboardUrl: string }) {
+export function ownerPaymentEmail(p: { kind: "paid" | "failed" | "canceled" | "duplicate"; business: string; amountCents?: number; dashboardUrl: string }) {
   const amount = typeof p.amountCents === "number" && p.amountCents > 0 ? formatUsd(p.amountCents) : "";
   const copy = {
     paid: {
@@ -22,6 +22,11 @@ export function ownerPaymentEmail(p: { kind: "paid" | "failed" | "canceled"; bus
       subject: `${p.business} canceled their plan`,
       title: `${esc(p.business)} canceled`,
       body: "<p>Their subscription has ended. Their services are still running. Pause them in the dashboard if you want to.</p>",
+    },
+    duplicate: {
+      subject: `⚠️ Possible double subscription: ${p.business}`,
+      title: `${esc(p.business)} paid twice`,
+      body: `<p>They completed a second checkout${amount ? ` (${amount})` : ""} while their first subscription is still active, so they're now billed twice. In Stripe, cancel the newer subscription and refund its first payment.</p>`,
     },
   }[p.kind];
   return { subject: subj(copy.subject), html: shell(copy.title, `${copy.body}\n${button(p.dashboardUrl, "Open the dashboard")}`) };

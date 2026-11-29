@@ -96,6 +96,21 @@ export function planStripeEvent(event: { type: string; data?: { object?: unknown
   }
 }
 
+type StatusAction = Extract<BillingAction, { kind: "status" }>;
+
+/** Webhook retries can arrive late; the subscription's live status from Stripe is the truth when we have it. */
+export function settleWithLiveStatus(a: StatusAction, liveStatus: string | null): StatusAction {
+  const live = liveStatus ? statusFromSubscription(liveStatus) : null;
+  if (!live) return a;
+  return { ...a, status: live, notify: live === "past_due" ? "failed" : live === "canceled" ? "canceled" : null };
+}
+
+/** A completed checkout: apply it, ignore a redelivery, or flag a second live subscription (client paid twice). */
+export function checkoutOutcome(c: { billing_status: string | null; stripe_subscription_id: string | null }, subscriptionId: string): "apply" | "same" | "duplicate" {
+  if (c.stripe_subscription_id === subscriptionId) return "same";
+  return hasActiveSubscription(c) ? "duplicate" : "apply";
+}
+
 /** The client an event belongs to. A slug match is ignored if that client is on a different subscription. */
 export function pickBillingTarget<T extends { stripe_subscription_id: string | null }>(bySub: T | null, bySlug: T | null, subscriptionId: string): T | null {
   if (bySub) return bySub;
