@@ -76,15 +76,29 @@ export function missingWebsiteServices(services: Record<string, Svc>): string[] 
     .map(([k]) => k);
 }
 
-export function stampDrafts(services: Record<string, Svc>, built: string[], now: string): Record<string, Svc> {
+const LIVE_STAGES = ["review", "live", "paused"];
+
+/**
+ * Mark freshly built review services as drafts. On clients already past review, services the owner had
+ * approved stay approved: their changes are live anyway (same assistant, same chat), and hiding them
+ * would blank the client's portal and re-send "ready" emails.
+ */
+export function stampDrafts(services: Record<string, Svc>, built: string[], now: string, stage = ""): Record<string, Svc> {
   const out: Record<string, Svc> = { ...services };
   for (const k of built) {
     if (!isReviewService(k) || !out[k]) continue;
+    if (LIVE_STAGES.includes(stage) && reviewState(out[k]) === "approved") continue;
     const rest: Svc = { ...out[k] };
     delete rest.reviewed_at;
     out[k] = { ...rest, review: "draft", built_at: now };
   }
   return out;
+}
+
+/** A background rebuild that couldn't finish: show it as a failed draft (with Rebuild) instead of "Rebuilding…" forever. */
+export function markRebuildFailed(services: Record<string, Svc>, key: string, error: string, now: string): Record<string, Svc> {
+  if (!services[key]) return services;
+  return { ...services, [key]: { status: "error", review: "draft", detail: `Rebuild failed: ${error}`.slice(0, 300), built_at: now } };
 }
 
 function firstJsonArray(text: string): unknown[] | null {

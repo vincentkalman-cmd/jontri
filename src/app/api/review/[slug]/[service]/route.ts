@@ -2,7 +2,7 @@ import { NextRequest, NextResponse, after } from "next/server";
 import { getSupabaseAdmin } from "@/lib/supabase";
 import { sendMail } from "@/lib/mailer";
 import { portalUrl } from "@/lib/lifecycle";
-import { REVIEW_SERVICES, reviewState, stageAfterApproval, appendInstruction, type Svc } from "@/lib/review";
+import { REVIEW_SERVICES, reviewState, stageAfterApproval, appendInstruction, markRebuildFailed, type Svc } from "@/lib/review";
 import { clientServiceReadyEmail, clientReadyForReviewEmail } from "@/lib/lifecycle-emails";
 import { runClientSetup } from "@/lib/client-setup";
 
@@ -58,7 +58,11 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
   if (error) return NextResponse.json({ error: `Couldn't save: ${error.message}` }, { status: 500 });
   after(async () => {
     const r = await runClientSetup(slug, origin, { services: [service] });
-    if (!r.ok) console.error(`review rebuild ${slug}/${service}:`, r.error);
+    if (r.ok) return;
+    console.error(`review rebuild ${slug}/${service}:`, r.error);
+    // Don't leave the card on "Rebuilding…" forever: show it as failed, with Rebuild.
+    const { data: fresh } = await sb.from("clients").select("services").eq("slug", slug).maybeSingle();
+    if (fresh) await sb.from("clients").update({ services: markRebuildFailed((fresh.services || {}) as Record<string, Svc>, service, r.error, new Date().toISOString()) }).eq("slug", slug);
   });
   return NextResponse.json({ rebuilding: true }, { status: 202 });
 }

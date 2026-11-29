@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import {
   REVIEW_SERVICES, reviewState, isVisibleToClient, shouldAutoStart, stuckAutoStarts, draftCards, stageAfterApproval,
   appendInstruction, missingWebsiteServices, stampDrafts, parseRevisedFixes, parseRevisedStrings, serviceLabel,
+  markRebuildFailed,
 } from "./review.ts";
 
 test("review services are the four auto services", () => {
@@ -140,4 +141,21 @@ test("service labels", () => {
   assert.equal(serviceLabel("seo-audit"), "SEO audit");
   assert.equal(serviceLabel("ai-seo"), "AI search report");
   assert.equal(serviceLabel("other-thing"), "other thing");
+});
+
+test("stampDrafts keeps already-approved services approved on live clients (no hiding, no re-send)", () => {
+  const services = { chatbot: { status: "active" }, "seo-audit": { status: "active", review: "approved", reviewed_at: "r" }, "ai-seo": { status: "active", review: "changes" } };
+  const out = stampDrafts(services, ["chatbot", "seo-audit", "ai-seo"], "2026-12-02T00:00:00Z", "live");
+  assert.equal(out.chatbot.review, undefined);
+  assert.equal(out["seo-audit"].review, "approved");
+  assert.equal(out["ai-seo"].review, "draft");
+  // Before go-live every build is a draft.
+  assert.equal(stampDrafts(services, ["seo-audit"], "t", "building")["seo-audit"].review, "draft");
+});
+
+test("a failed rebuild becomes a failed draft card instead of a stuck rebuilding card", () => {
+  const out = markRebuildFailed({ "seo-audit": { status: "active", review: "changes" }, chatbot: { status: "active" } }, "seo-audit", "save failed", "t");
+  assert.deepEqual(out["seo-audit"], { status: "error", review: "draft", detail: "Rebuild failed: save failed", built_at: "t" });
+  assert.equal(draftCards([{ slug: "a", name: "A", services: out }])[0].kind, "failed");
+  assert.deepEqual(out.chatbot, { status: "active" });
 });

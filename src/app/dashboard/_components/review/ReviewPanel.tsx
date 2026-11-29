@@ -158,9 +158,15 @@ function ReviewCard({ card: c, onDone }: { card: Card; onDone: () => void }) {
           </button>
         )}
         {c.kind === "rebuilding" && (
-          <button type="button" onClick={onDone} className={`${btn} border border-border text-text-secondary hover:text-text-primary`}>
-            Refresh
-          </button>
+          <>
+            <button type="button" onClick={onDone} className={`${btn} border border-border text-text-secondary hover:text-text-primary`}>
+              Refresh
+            </button>
+            {/* A rebuild that died with its server function stays "Rebuilding…"; let the owner restart it. */}
+            <button type="button" disabled={Boolean(busy)} onClick={() => act("rebuild")} className={`${btn} border border-border text-text-secondary hover:text-text-primary`}>
+              {busy === "rebuild" ? "Starting…" : "Rebuild"}
+            </button>
+          </>
         )}
       </div>
 
