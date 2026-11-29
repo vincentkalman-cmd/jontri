@@ -15,14 +15,15 @@ export function extractFacts(html: string, text: string, pageUrl: string): Mocku
   const images: string[] = [];
   for (const m of html.matchAll(/<img[^>]+src=["']([^"']+)["']/gi)) {
     try {
-      const abs = new URL(m[1], url);
+      const abs = new URL(m[1].replace(/&amp;/g, "&"), url);
       if (abs.protocol === "https:" && !images.includes(abs.href)) images.push(abs.href);
     } catch {
       // ignore unparsable src
     }
     if (images.length >= 8) break;
   }
-  return { site: host, name: (og || title || host).slice(0, 80), phone, address, images, text: text.slice(0, 6000) };
+  const name = (og || title || host).replace(/&amp;/g, "&").replace(/\s+/g, " ").trim() || host;
+  return { site: host, name: name.slice(0, 80), phone, address, images, text: text.slice(0, 6000) };
 }
 
 export function buildMockupPrompt(f: MockupFacts): { system: string; user: string } {
@@ -34,6 +35,7 @@ Design rules:
 - Layered, color-tinted shadows (no flat shadow-md). Pair a display or serif heading font with a clean sans body font from Google Fonts. Tight tracking on headings, generous line height on body text.
 - Mobile-first and responsive. Clear hero with one primary call to action (call or contact), then services, about, and contact sections built from the facts given.
 - Every link and button needs hover and focus-visible states. Only animate transform and opacity.
+- Forms: full-width inputs that stack on mobile; on desktop give the form its own column at least 420px wide. Never let form fields shrink to a narrow column.
 
 Content rules:
 - Use only facts found in the business facts and website content. Never invent testimonials, reviews, star ratings, awards, certifications, prices, years in business, statistics or client names. If a section has no real content, leave that section out.

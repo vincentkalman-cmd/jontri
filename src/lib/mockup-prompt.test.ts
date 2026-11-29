@@ -55,3 +55,10 @@ test("mockup ids are 22 url-safe chars and validated", () => {
   assert.equal(isMockupId("../etc/passwd"), false);
   assert.equal(isMockupId(42), false);
 });
+
+test("decodes &amp; in image URLs and trims the business name", () => {
+  const html = `<meta property="og:site_name" content="Northwind Aviation\n"><img src="/_next/image?url=%2Flogo.jpg&amp;w=640&amp;q=75">`;
+  const f = extractFacts(html, "", "https://northwind-aviation.com/");
+  assert.equal(f.name, "Northwind Aviation");
+  assert.deepEqual(f.images, ["https://northwind-aviation.com/_next/image?url=%2Flogo.jpg&w=640&q=75"]);
+});
