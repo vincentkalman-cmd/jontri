@@ -183,7 +183,7 @@ input[type=range]:focus-visible{outline:2px solid var(--sig-2);outline-offset:6p
 .tile:hover{transform:translateY(-4px);box-shadow:var(--sh-2)}
 .tile:after{content:'';position:absolute;inset:auto -30% -60% auto;width:240px;height:240px;background:radial-gradient(circle,rgba(var(--sig-rgb),.16),transparent 65%);opacity:0;transition:opacity .4s}
 .tile:hover:after{opacity:1}
-.t-a{grid-column:span 3}.t-b{grid-column:span 3}.t-c{grid-column:span 2}.t-d{grid-column:span 2}.t-e{grid-column:span 2}.t-f{grid-column:span 6}
+.t-a{grid-column:span 3}.t-b{grid-column:span 3}.t-c{grid-column:span 2}.t-d{grid-column:span 2}.t-e{grid-column:span 2}.t-f{grid-column:span 6}.t-g{grid-column:span 6}
 .tile h3{font-family:var(--font-bricolage);font-weight:700;font-size:24px;letter-spacing:-.03em;margin:0}
 .tile p{margin:0;color:var(--mute);font-size:14.5px;line-height:1.6}
 .vig{background:var(--ink);border-radius:12px;padding:12px;box-shadow:0 0 0 1px var(--line) inset;font-size:13px}
@@ -274,7 +274,7 @@ footer a:hover{color:var(--paper)}
   .rail .rt{display:none}
   .cap{flex:none}
   .scores{grid-template-columns:repeat(2,1fr)}
-  .bento{grid-template-columns:1fr}.t-a,.t-b,.t-c,.t-d,.t-e,.t-f{grid-column:auto}
+  .bento{grid-template-columns:1fr}.t-a,.t-b,.t-c,.t-d,.t-e,.t-f,.t-g{grid-column:auto}
   .journey{grid-template-columns:repeat(2,1fr)}.journey .line{display:none}
   .steps4,.pk,.mini{grid-template-columns:1fr}
   .founder{grid-template-columns:1fr}.founder .mark{font-size:100px}
@@ -304,3 +304,12 @@ ol.journey{list-style:none;padding:0}
 &.site-bar nav{position:static}
 @media (max-width:420px){.navr .btn{display:none}}
 }
+
+/* website design tile + mockup lab */
+.tile-link{color:var(--sig);font-weight:600;text-decoration:underline;text-underline-offset:3px;text-decoration-color:transparent;transition:text-decoration-color .2s ease,opacity .2s ease}
+.tile-link:hover{text-decoration-color:currentColor}
+.tile-link:focus-visible{outline:2px solid var(--sig);outline-offset:3px;border-radius:4px}
+.tile-link:active{opacity:.8}
+.lab.lab-mockup{border-top:0;background:var(--ink)}
+.urlbar .in.in-email span{display:none}
+@media (max-width:640px){.lab-mockup .urlbar .btn{flex:1 1 100%;justify-content:center}}

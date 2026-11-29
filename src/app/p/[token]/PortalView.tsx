@@ -20,7 +20,7 @@ const SCORE_LABELS: Record<string, string> = { seo: "Google SEO", ai: "AI search
 const SERVICE_META: Record<string, { label: string; icon: IconType; description: string }> = {
   "voice-agent": { label: "AI Voice Agent", icon: LuPhoneCall, description: "24/7 AI-powered phone agent handling calls, booking appointments, and answering questions." },
   chatbot: { label: "AI Chatbot", icon: LuMessagesSquare, description: "Website chatbot that answers visitor questions, captures leads, and books meetings." },
-  website: { label: "AI Website", icon: LuGlobe, description: "AI-optimized website built for conversions, SEO, and mobile performance." },
+  website: { label: "Website Design", icon: LuGlobe, description: "A modern website built for conversions, Google and AI search, and mobile." },
   prospector: { label: "Lead Generation", icon: LuCrosshair, description: "Automated lead prospecting, qualification, and personalized outreach." },
   "seo-audit": { label: "SEO Optimization", icon: LuSearch, description: "Ongoing SEO monitoring, keyword tracking, and optimization recommendations." },
   "review-mgmt": { label: "Review Management", icon: LuStar, description: "Automated review monitoring, responses, and reputation management." },

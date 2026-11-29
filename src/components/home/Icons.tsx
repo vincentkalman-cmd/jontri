@@ -10,7 +10,7 @@ const common = {
   "aria-hidden": true,
 };
 
-export function Icon({ name }: { name: SceneIcon | "flow" }) {
+export function Icon({ name }: { name: SceneIcon | "flow" | "layout" }) {
   switch (name) {
     case "call":
       return (
@@ -59,6 +59,13 @@ export function Icon({ name }: { name: SceneIcon | "flow" }) {
           <rect x="3" y="3" width="7" height="7" rx="1.5" />
           <rect x="14" y="14" width="7" height="7" rx="1.5" />
           <path d="M10 6.5h4a3 3 0 0 1 3 3V14" />
+        </svg>
+      );
+    case "layout":
+      return (
+        <svg {...common}>
+          <rect x="3" y="3" width="18" height="18" rx="2" />
+          <path d="M3 9h18M9 21V9" />
         </svg>
       );
   }

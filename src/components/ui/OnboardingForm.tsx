@@ -25,7 +25,7 @@ const emptyDetails: SetupDetails = { servicesOffered: "", businessHours: "", boo
 
 const PACKAGE_OPTIONS: { id: PackageId; name: string; price: string; sub: string }[] = [
   ...TIERS.map((t) => ({ id: t.id as PackageId, name: t.name, price: t.id === "tier-3" ? "Custom pricing" : `${t.price}/mo`, sub: t.subtitle })),
-  { id: "custom", name: "Just one or two services", price: "Quoted for you", sub: "Pick what you need on a call" },
+  { id: "custom", name: "Just one or two services", price: "Quoted for you", sub: "Pick what you need on a call, like a new website" },
 ];
 
 export function OnboardingForm() {
