@@ -19,6 +19,7 @@ import {
   ownerPhoneChoiceEmail,
   clientWeeklySummaryEmail,
   ownerWeeklyDigestEmail,
+  clientPasswordLinkEmail,
 } from "./lifecycle-emails.ts";
 
 test("welcome email links the portal and booking page and lists needs", () => {
@@ -198,4 +199,17 @@ test("owner digest: counts, problems, still-checking and failed sends", () => {
   assert.match(e.html, /Chatbot code on website: missing/);
   assert.match(e.html, /Bolt/);
   assert.match(e.html, /Cedar/);
+});
+
+test("password link email: subject per purpose, escaped one-time link, 1 hour", () => {
+  const set = clientPasswordLinkEmail({ purpose: "set", url: "https://jontri.com/reset-password?t=a&b=<x>" });
+  assert.match(set.subject, /Set your Jontri password/);
+  assert.match(set.html, /t=a&amp;b=&lt;x&gt;/);
+  assert.match(set.html, /1 hour/);
+  assert.match(clientPasswordLinkEmail({ purpose: "reset", url: "https://x" }).subject, /Reset your Jontri password/);
+});
+
+test("welcome email tells clients they can sign in on jontri.com", () => {
+  const e = clientWelcomeEmail({ contactName: "Dana", businessName: "Acme", portalUrl: "https://jontri.com/p/t", bookingUrl: "b", needs: [], awaitingProposal: false });
+  assert.match(e.html, /Client login/);
 });

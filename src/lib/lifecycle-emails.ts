@@ -177,7 +177,19 @@ export function clientWelcomeEmail(p: { contactName: string; businessName: strin
 ${button(p.bookingUrl, "Book your call")}
 <p>Your private portal shows progress on every service, what's live, and what we need from you. Keep this link to yourself.</p>
 ${button(p.portalUrl, "Open your portal")}
+<p style="color:#7a756d;font-size:13px">You can also sign in any time at jontri.com → Client login.</p>
 ${needs}`,
+    ),
+  };
+}
+
+export function clientPasswordLinkEmail(p: { purpose: "set" | "reset"; url: string }) {
+  const title = p.purpose === "set" ? "Set your Jontri password" : "Reset your Jontri password";
+  return {
+    subject: subj(title),
+    html: shell(
+      title,
+      `<p>Use the button below to choose a password for your Jontri client portal. The link works once and expires in 1 hour.</p>\n${button(p.url, p.purpose === "set" ? "Set my password" : "Reset my password")}\n<p style="color:#7a756d;font-size:13px">Didn't ask for this? You can ignore this email; nothing changes.</p>`,
     ),
   };
 }
