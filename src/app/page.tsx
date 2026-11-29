@@ -5,7 +5,6 @@ import { TalkToAI } from "@/components/home/TalkToAI";
 import { HeroConsole } from "@/components/home/HeroConsole";
 import { MissedCallCalculator } from "@/components/home/MissedCallCalculator";
 import { DemoLab } from "@/components/home/DemoLab";
-import { MockupLab } from "@/components/home/MockupLab";
 import { ContactMini, ChecklistMini } from "@/components/home/MiniForms";
 import { RevealObserver } from "@/components/home/RevealObserver";
 import { Icon, Wave } from "@/components/home/Icons";
@@ -117,8 +116,6 @@ export default function Home() {
 
         <DemoLab />
 
-        <MockupLab />
-
         {/* SERVICES */}
         <section id="services">
           <div className="wrap">
@@ -190,7 +187,7 @@ export default function Home() {
                 <h3>Plus: Website Design &amp; Build</h3>
                 <p>
                   A fast, modern website built from your real business, ready for Google and AI search.{" "}
-                  <a href="#mockup" className="tile-link">See yours redesigned, free →</a>
+                  <a href="#demo-website" className="tile-link">See yours redesigned, free →</a>
                 </p>
               </div>
             </div>

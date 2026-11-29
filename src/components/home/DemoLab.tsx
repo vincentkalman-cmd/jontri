@@ -1,6 +1,7 @@
 "use client";
 
 import { FormEvent, useEffect, useRef, useState } from "react";
+import { WebsitePanel } from "./WebsitePanel";
 
 interface ScoreResult {
   site: string;
@@ -44,10 +45,19 @@ function Ring({ value, label }: { value: number; label: string }) {
 
 export function DemoLab() {
   const [url, setUrl] = useState("");
-  const [tab, setTab] = useState<"score" | "chat">("score");
+  const [tab, setTab] = useState<"score" | "chat" | "site">("score");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [result, setResult] = useState<ScoreResult | null>(null);
+
+  // The services grid links to #demo-website to open the redesign tab.
+  useEffect(() => {
+    const open = () => {
+      if (window.location.hash === "#demo-website") setTab("site");
+    };
+    window.addEventListener("hashchange", open);
+    return () => window.removeEventListener("hashchange", open);
+  }, []);
 
   async function analyze(e: FormEvent) {
     e.preventDefault();
@@ -78,8 +88,8 @@ export function DemoLab() {
           <span className="kicker">Demo lab</span>
           <h2 className="display h">Try it on your business.</h2>
           <p className="lede" style={{ margin: "0 auto" }}>
-            Paste your website. In about 15 seconds you&apos;ll get a free SEO &amp; AI-search score, and a chatbot that
-            already knows your business.
+            Paste your website. Get a free SEO &amp; AI-search score, a chatbot that already knows your business, and a
+            redesign of your homepage.
           </p>
         </div>
         <div className="lab-box reveal">
@@ -102,14 +112,22 @@ export function DemoLab() {
           </form>
           <div className="tabs" role="tablist">
             <button type="button" role="tab" aria-selected={tab === "score"} className={`tab${tab === "score" ? " on" : ""}`} onClick={() => setTab("score")}>
-              SEO &amp; AI-search score
+              <span className="tab-long">SEO &amp; AI-search score</span>
+              <span className="tab-short">Score</span>
             </button>
             <button type="button" role="tab" aria-selected={tab === "chat"} className={`tab${tab === "chat" ? " on" : ""}`} onClick={() => setTab("chat")}>
-              Your chatbot
+              <span className="tab-long">Your chatbot</span>
+              <span className="tab-short">Chatbot</span>
+            </button>
+            <button id="demo-website" type="button" role="tab" aria-selected={tab === "site"} className={`tab${tab === "site" ? " on" : ""}`} onClick={() => setTab("site")}>
+              <span className="tab-long">Your new website</span>
+              <span className="tab-short">New website</span>
             </button>
           </div>
           <div className="tabp" role="tabpanel">
-            {loading ? (
+            {tab === "site" ? (
+              <WebsitePanel site={result?.site || url} />
+            ) : loading ? (
               <div className="empty">
                 <span className="typing" style={{ color: "var(--sig)" }}>
                   <i />

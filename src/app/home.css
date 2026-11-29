@@ -310,6 +310,4 @@ ol.journey{list-style:none;padding:0}
 .tile-link:hover{text-decoration-color:currentColor}
 .tile-link:focus-visible{outline:2px solid var(--sig);outline-offset:3px;border-radius:4px}
 .tile-link:active{opacity:.8}
-.lab.lab-mockup{border-top:0;background:var(--ink)}
-.urlbar .in.in-email span{display:none}
-@media (max-width:640px){.lab-mockup .urlbar .btn{flex:1 1 100%;justify-content:center}}
+.tab-short{display:none}@media (max-width:520px){.tab-long{display:none}.tab-short{display:inline}.tabs{padding:var(--s3) var(--s3) 0}.tab{padding:12px 12px}}
