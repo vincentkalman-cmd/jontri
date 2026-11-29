@@ -15,6 +15,7 @@ import { ForwardingHelp } from "./ForwardingHelp";
 import { BillingCard, type BillingCardProps } from "./BillingCard";
 import { PhoneChoice } from "./PhoneChoice";
 import { AddWebsite } from "./AddWebsite";
+import { SignOutButton } from "@/app/portal/SignOutButton";
 import { ScheduleEditor } from "@/components/ScheduleEditor";
 import type { VoiceSchedule } from "@/lib/voice-schedule";
 
@@ -65,6 +66,7 @@ interface Props {
   businessPhone: string;
   billing: Omit<BillingCardProps, "token">;
   needsWebsite: boolean;
+  signedIn: boolean;
 }
 
 export function PortalView(p: Props) {
@@ -129,6 +131,11 @@ export function PortalView(p: Props) {
           <Kicker>Client portal</Kicker>
           <h1 className="mt-5 text-4xl sm:text-5xl font-extrabold tracking-[-0.04em] leading-none text-text-primary">{p.name}</h1>
           {p.industry && <p className="text-text-secondary mt-2">{p.industry}</p>}
+          {p.signedIn && (
+            <div className="mt-3">
+              <SignOutButton className="-ml-3" />
+            </div>
+          )}
         </header>
 
         <main className="relative max-w-4xl mx-auto px-4 sm:px-6 pb-16 space-y-8">

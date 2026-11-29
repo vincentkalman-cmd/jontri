@@ -1,5 +1,7 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
+import { cookies } from "next/headers";
+import { currentSessionEmail, SESSION_COOKIE } from "@/lib/client-accounts";
 import { getSupabaseAdmin } from "@/lib/supabase";
 import { BOOKING_URL } from "@/lib/constants";
 import { isPortalTokenFormat, isStage, timeline, clientNeeds, checklistProgress, type ChecklistItem } from "@/lib/lifecycle";
@@ -19,13 +21,16 @@ export default async function PortalPage({ params, searchParams }: { params: Pro
   const supabase = getSupabaseAdmin();
   const { data: client } = await supabase
     .from("clients")
-    .select("slug, name, industry, services, stage, checklist, billing_status, stripe_customer_id, monthly_rate")
+    .select("slug, name, industry, services, stage, checklist, billing_status, stripe_customer_id, monthly_rate, contact_email")
     .eq("portal_token", token)
     .maybeSingle();
   if (!client) notFound();
   const { data: cfgRow } = await supabase.from("client_configs").select("config").eq("slug", client.slug).maybeSingle();
   const config = (cfgRow?.config || {}) as Record<string, unknown>;
   const origin = process.env.NEXT_PUBLIC_SITE_URL || "https://jontri.com";
+  // Show "Sign out" when the visitor is signed in as this business's contact.
+  const sessionEmail = await currentSessionEmail((await cookies()).get(SESSION_COOKIE)?.value);
+  const signedIn = Boolean(sessionEmail && client.contact_email && sessionEmail === String(client.contact_email).trim().toLowerCase());
   const voiceCfg = (config["voice-agent"] || {}) as Record<string, unknown>;
   const schedule = readSchedule(voiceCfg.schedule);
   const scheduleFallback = typeof voiceCfg.transferNumber === "string" ? voiceCfg.transferNumber : "";
@@ -52,6 +57,7 @@ export default async function PortalPage({ params, searchParams }: { params: Pro
       schedule={schedule}
       scheduleFallback={scheduleFallback}
       businessPhone={businessPhone}
+      signedIn={signedIn}
       needsWebsite={missingWebsiteServices((client.services || {}) as Record<string, Svc>).length > 0}
       billing={{
         status: isBillingStatus(client.billing_status) ? client.billing_status : null,
