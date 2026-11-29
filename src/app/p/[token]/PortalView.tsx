@@ -13,6 +13,8 @@ import type { PortalServiceView } from "@/lib/portal-view";
 import { formatUsPhone, type Stage } from "@/lib/lifecycle";
 import { ForwardingHelp } from "./ForwardingHelp";
 import { BillingCard, type BillingCardProps } from "./BillingCard";
+import { PhoneChoice } from "./PhoneChoice";
+import { AddWebsite } from "./AddWebsite";
 import { ScheduleEditor } from "@/components/ScheduleEditor";
 import type { VoiceSchedule } from "@/lib/voice-schedule";
 
@@ -62,6 +64,7 @@ interface Props {
   scheduleFallback: string;
   businessPhone: string;
   billing: Omit<BillingCardProps, "token">;
+  needsWebsite: boolean;
 }
 
 export function PortalView(p: Props) {
@@ -69,7 +72,8 @@ export function PortalView(p: Props) {
   const [note, setNote] = useState("");
   const [sending, setSending] = useState<"" | "approve" | "changes">("");
   const [message, setMessage] = useState("");
-  const hasChatbot = Boolean(p.services.chatbot);
+  // Only once approved: drafts never load the bubble or show the code.
+  const hasChatbot = Boolean(p.services.chatbot?.embedCode);
   const voice = p.services["voice-agent"];
   const serviceEntries = Object.entries(p.services);
 
@@ -169,7 +173,7 @@ export function PortalView(p: Props) {
           <BillingCard token={p.token} {...p.billing} />
 
           {/* What we need from you */}
-          {p.needs.length > 0 && (
+          {(p.needs.length > 0 || p.needsWebsite) && (
             <section aria-labelledby="needs-h">
               <h2 id="needs-h" className="text-2xl font-bold text-text-primary mb-1">What we need from you</h2>
               <p className="text-text-muted text-sm mb-3">
@@ -191,6 +195,12 @@ export function PortalView(p: Props) {
                   </li>
                 ))}
               </ul>
+              {p.needsWebsite && (
+                <div className={`${panelCls} mt-2 px-4 py-3`}>
+                  <p className="text-sm text-text-primary">Add your website so we can finish your setup</p>
+                  <AddWebsite token={p.token} />
+                </div>
+              )}
             </section>
           )}
 
@@ -302,8 +312,9 @@ export function PortalView(p: Props) {
                           )}
                         </div>
                       )}
-                      {key === "voice-agent" && svc.phoneNumber && <ForwardingHelp aiNumber={svc.phoneNumber} />}
-                      {key === "voice-agent" && (
+                      {key === "voice-agent" && svc.visible && !svc.phoneNumber && <PhoneChoice token={p.token} initial={svc.phoneChoice} />}
+                      {key === "voice-agent" && svc.phoneNumber && svc.phoneChoice !== "new" && <ForwardingHelp aiNumber={svc.phoneNumber} />}
+                      {key === "voice-agent" && svc.visible && (
                         <div className="mt-4 bg-bg-primary/50 border border-border rounded-lg p-4">
                           <ScheduleEditor
                             viewer="client"

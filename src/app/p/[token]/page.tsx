@@ -7,6 +7,7 @@ import { buildServiceViews } from "@/lib/portal-view";
 import { readSchedule } from "@/lib/voice-schedule";
 import { PortalView } from "./PortalView";
 import { isBillingStatus } from "@/lib/billing";
+import { missingWebsiteServices, type Svc } from "@/lib/review";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Your Jontri portal", robots: { index: false, follow: false }, referrer: "no-referrer" };
@@ -51,6 +52,7 @@ export default async function PortalPage({ params, searchParams }: { params: Pro
       schedule={schedule}
       scheduleFallback={scheduleFallback}
       businessPhone={businessPhone}
+      needsWebsite={missingWebsiteServices((client.services || {}) as Record<string, Svc>).length > 0}
       billing={{
         status: isBillingStatus(client.billing_status) ? client.billing_status : null,
         hasCustomer: Boolean(client.stripe_customer_id),
