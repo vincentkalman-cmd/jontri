@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { timingSafeEqual } from "node:crypto";
+import { cronAuthorized } from "@/lib/cron-auth";
 import { newLeads, markReminded } from "@/lib/lead-store";
 import { leadsToRemind } from "@/lib/lead-model";
 import { ownerLeadReminderEmail } from "@/lib/lifecycle-emails";
@@ -10,17 +10,12 @@ import { resumeStuckSetups } from "@/lib/client-setup";
 export const dynamic = "force-dynamic";
 export const maxDuration = 300;
 
-function authorized(request: NextRequest, secret: string): boolean {
-  const given = Buffer.from(request.headers.get("authorization") || "");
-  const want = Buffer.from(`Bearer ${secret}`);
-  return given.length === want.length && timingSafeEqual(given, want);
-}
 
 // Vercel Cron calls this daily with "Authorization: Bearer $CRON_SECRET".
 export async function GET(request: NextRequest) {
   const secret = process.env.CRON_SECRET;
   if (!secret) return NextResponse.json({ error: "CRON_SECRET isn't set." }, { status: 503 });
-  if (!authorized(request, secret)) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  if (!cronAuthorized(request, secret)) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
   const origin = process.env.NEXT_PUBLIC_SITE_URL || request.nextUrl.origin;
   const stale = await failStaleMockups(origin);
