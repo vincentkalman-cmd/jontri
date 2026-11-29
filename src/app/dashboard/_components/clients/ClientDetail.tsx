@@ -3,6 +3,7 @@
 import { useState } from "react";
 import type { Client } from "./ClientList";
 import ClientWorkPanel from "./ClientWorkPanel";
+import BillingControls from "./BillingControls";
 import { portalUrl } from "@/lib/lifecycle";
 
 interface ClientDetailProps {
@@ -140,7 +141,12 @@ export default function ClientDetail({
         </div>
 
         {/* Work Tab */}
-        {tab === "work" && <ClientWorkPanel key={client.slug} client={client} onUpdated={onUpdated} />}
+        {tab === "work" && (
+          <>
+            <BillingControls key={`billing-${client.slug}`} client={client} onUpdated={onUpdated} />
+            <ClientWorkPanel key={client.slug} client={client} onUpdated={onUpdated} />
+          </>
+        )}
 
         {/* Services Tab */}
         {tab === "services" && (

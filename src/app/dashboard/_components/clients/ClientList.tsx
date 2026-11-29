@@ -3,6 +3,7 @@
 import type { DashboardClient as Client } from "@/lib/dashboard-client";
 import { groupByStage } from "@/lib/dashboard-client";
 import { STAGE_LABELS } from "@/lib/lifecycle";
+import { billingLabel } from "@/lib/dashboard-client";
 
 export type { DashboardClient as Client } from "@/lib/dashboard-client";
 
@@ -106,6 +107,15 @@ export default function ClientList({
                   >
                     {STAGE_LABELS[client.stage]}
                   </span>
+                  {billingLabel(client.billing_status) && (
+                    <span
+                      className={`ml-1 inline-block px-2 py-0.5 rounded-full text-xs font-medium ${
+                        client.billing_status === "paid" ? "bg-success/15 text-success" : client.billing_status === "past_due" ? "bg-red-500/15 text-red-400" : "bg-border text-text-muted"
+                      }`}
+                    >
+                      {billingLabel(client.billing_status)}
+                    </span>
+                  )}
                   <p className="text-text-muted text-xs mt-1">
                     {serviceCount > 0
                       ? `${serviceCount} service${serviceCount > 1 ? "s" : ""}${
