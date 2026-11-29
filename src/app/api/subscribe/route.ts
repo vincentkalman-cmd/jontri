@@ -191,7 +191,7 @@ export async function POST(request: NextRequest) {
         phone: data.phone,
         company: data.company,
         source: isContact ? "contact" : "checklist",
-        summary: isContact ? `Contact form: ${String(data.message || "").slice(0, 200)}` : "Downloaded the AI Readiness Checklist",
+        summary: isContact ? `Sent a message: “${String(data.message || "").slice(0, 200)}”` : "Downloaded the AI Readiness Checklist",
         data: isContact ? { message: String(data.message || "").slice(0, 2000) } : {},
       }),
     ]);
