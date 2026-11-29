@@ -62,6 +62,7 @@ test("feedback: approve only from review, changes from review or live", () => {
 test("set up all moves early stages to building only", () => {
   assert.equal(stageAfterSetupAll("signed_up"), "building");
   assert.equal(stageAfterSetupAll("kickoff"), "building");
+  assert.equal(stageAfterSetupAll("proposal"), "building");
   assert.equal(stageAfterSetupAll("review"), "review");
   assert.equal(stageAfterSetupAll("live"), "live");
 });

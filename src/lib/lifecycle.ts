@@ -118,7 +118,7 @@ export function applyFeedback(stage: Stage, action: FeedbackAction): { ok: true;
 }
 
 export function stageAfterSetupAll(stage: Stage): Stage {
-  return stage === "signed_up" || stage === "kickoff" ? "building" : stage;
+  return stage === "signed_up" || stage === "kickoff" || stage === "proposal" ? "building" : stage;
 }
 
 /** "+17087943482" → "(708) 794-3482". Non-US or odd values are returned unchanged. */
