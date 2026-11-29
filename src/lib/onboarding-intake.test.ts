@@ -82,3 +82,8 @@ test("bot check: hidden field filled or form finished too fast", () => {
   assert.equal(looksLikeBot({ ...human, formMs: "90000" }), true, "not a number");
   assert.equal(looksLikeBot(null), true);
 });
+
+test("intake rejects wildcard emails", () => {
+  assert.equal(validateIntake({ ...good, email: "*@*.**" }, "v1").ok, false);
+  assert.equal(validateIntake({ ...good, email: "a%b@x.co" }, "v1").ok, false);
+});

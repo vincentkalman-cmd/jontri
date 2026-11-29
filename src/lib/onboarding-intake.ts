@@ -27,7 +27,8 @@ export interface Intake {
   termsVersion: string;
 }
 
-const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
+// Letters, digits and . _ + - only: contact emails are matched with ilike, where * and % are wildcards.
+const EMAIL_RE = /^[A-Za-z0-9._+-]+@[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}$/;
 
 function s(v: unknown, max: number): string | null {
   if (v === undefined || v === null) return "";

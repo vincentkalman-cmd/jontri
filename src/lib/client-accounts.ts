@@ -1,5 +1,5 @@
 import { getSupabaseAdmin } from "@/lib/supabase";
-import { ilikeExact } from "@/lib/client-login";
+import { ilikeExact, normalizeLoginEmail } from "@/lib/client-login";
 import { hashPassword, readSession, signSession, afterFailure, afterSuccess, newLoginToken, hashToken } from "@/lib/client-auth";
 
 export const SESSION_COOKIE = "jontri_client";
@@ -42,6 +42,8 @@ export async function recordSuccess(email: string): Promise<void> {
 }
 
 export async function businessesFor(email: string): Promise<{ name: string; portal_token: string }[]> {
+  // Never look up anything that isn't a plain email: * and % would match other clients.
+  if (normalizeLoginEmail(email) !== email) return [];
   const { data } = await getSupabaseAdmin().from("clients").select("name, portal_token").ilike("contact_email", ilikeExact(email)).not("portal_token", "is", null).order("name");
   return (data || []) as { name: string; portal_token: string }[];
 }

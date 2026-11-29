@@ -10,8 +10,9 @@ import { newPortalToken, portalUrl, buildChecklist, clientNeeds, STAGE_LABELS, t
 import { ownerNewSignupEmail, clientWelcomeEmail } from "@/lib/lifecycle-emails";
 import { recordLead } from "@/lib/lead-store";
 import { createCheckoutForClient } from "@/lib/billing-store";
-import { validatePassword } from "@/lib/client-auth";
-import { getAccount, setPassword, sessionSecret, sessionValue, SESSION_COOKIE, cookieOptions } from "@/lib/client-accounts";
+import { getAccount, issueToken } from "@/lib/client-accounts";
+import { clientPasswordLinkEmail } from "@/lib/lifecycle-emails";
+import { normalizeLoginEmail } from "@/lib/client-login";
 
 // POST /api/onboarding — public sign-up: validate, accept terms, create the client + private portal, send emails.
 export async function POST(request: NextRequest) {
@@ -27,10 +28,6 @@ export async function POST(request: NextRequest) {
   const v = validateIntake(raw, TERMS_VERSION);
   if (!v.ok) return NextResponse.json({ error: v.error }, { status: 400 });
   const d = v.data;
-  // Optional (older cached forms send none). Never changes an existing account's password.
-  const rawPw = (raw as Record<string, unknown> | null)?.password;
-  const pw = typeof rawPw === "string" && rawPw.length ? validatePassword(rawPw) : null;
-  if (pw && !pw.ok) return NextResponse.json({ error: `Password: ${pw.error}` }, { status: 400 });
 
   const isCustom = d.packageId === "tier-3" || d.packageId === "custom";
   const services = d.packageId === "custom" ? [] : getTierServices(d.packageId);
@@ -127,15 +124,16 @@ export async function POST(request: NextRequest) {
     else if (r.status !== 503) console.error(`onboarding: checkout for ${slug} not created: ${r.error}`);
   }
 
-  const res = NextResponse.json({ portalUrl: link, stage, ...(checkoutUrl ? { checkoutUrl } : {}) });
-  if (pw?.ok && sessionSecret()) {
-    try {
-      const email = d.email.trim().toLowerCase();
-      const existing = await getAccount(email);
-      if (!existing?.password_hash) res.cookies.set(SESSION_COOKIE, sessionValue(email, await setPassword(email, pw.value)), cookieOptions());
-    } catch (e) {
-      console.error("onboarding: couldn't save password:", e instanceof Error ? e.message : e);
+  // Passwords are set only through an emailed link: the sign-up form is public and its email unverified,
+  // so a password chosen here could take over a real client's account.
+  try {
+    const email = normalizeLoginEmail(d.email);
+    if (email && !(await getAccount(email))?.password_hash) {
+      const token = await issueToken(email, "set");
+      await sendMail({ to: email, ...clientPasswordLinkEmail({ purpose: "set", url: `${origin}/reset-password?t=${encodeURIComponent(token)}` }) });
     }
+  } catch (e) {
+    console.error("onboarding: couldn't send the set-password link:", e instanceof Error ? e.message : e);
   }
-  return res;
+  return NextResponse.json({ portalUrl: link, stage, ...(checkoutUrl ? { checkoutUrl } : {}) });
 }

@@ -1,4 +1,4 @@
-import { NextRequest, NextResponse } from "next/server";
+import { NextRequest, NextResponse, after } from "next/server";
 import { rateLimit } from "@/lib/ratelimit";
 import { sendMail } from "@/lib/mailer";
 import { normalizeLoginEmail } from "@/lib/client-login";
@@ -15,17 +15,20 @@ export async function POST(request: NextRequest) {
   const email = normalizeLoginEmail(body?.email);
   const purpose = body?.purpose === "set" ? "set" : "reset";
   if (!email) return NextResponse.json({ error: "Enter a valid email." }, { status: 400 });
-  try {
-    if ((await businessesFor(email)).length) {
-      const token = await issueToken(email, purpose);
-      const origin = process.env.NEXT_PUBLIC_SITE_URL || request.nextUrl.origin;
-      const url = `${origin}/reset-password?t=${encodeURIComponent(token)}`;
-      const sent = await sendMail({ to: email, ...clientPasswordLinkEmail({ purpose, url }) });
-      // Local testing only: email can't send without Zoho credentials.
-      if (!sent && process.env.NODE_ENV !== "production") console.log(`[dev] password link for ${email}: ${url}`);
+  // All the work happens after the reply, so a real client's email doesn't take longer to answer than an unknown one.
+  const origin = process.env.NEXT_PUBLIC_SITE_URL || request.nextUrl.origin;
+  after(async () => {
+    try {
+      if ((await businessesFor(email)).length) {
+        const token = await issueToken(email, purpose);
+        const url = `${origin}/reset-password?t=${encodeURIComponent(token)}`;
+        const sent = await sendMail({ to: email, ...clientPasswordLinkEmail({ purpose, url }) });
+        // Local testing only: email can't send without Zoho credentials.
+        if (!sent && process.env.NODE_ENV !== "production") console.log(`[dev] password link for ${email}: ${url}`);
+      }
+    } catch (e) {
+      console.error("request-link:", e instanceof Error ? e.message : e);
     }
-  } catch (e) {
-    console.error("request-link:", e instanceof Error ? e.message : e);
-  }
+  });
   return NextResponse.json(SAME);
 }

@@ -31,3 +31,12 @@ test("portal links email lists every business with its own link", () => {
   assert.match(e.html, /Haul Hero/);
   assert.ok(!e.html.includes("<b>Second</b>"), "business names are escaped");
 });
+
+test("login email: no wildcards or odd characters (they act as patterns in the lookup)", () => {
+  assert.equal(normalizeLoginEmail("*@*.**"), null);
+  assert.equal(normalizeLoginEmail("a%b@x.co"), null);
+  assert.equal(normalizeLoginEmail("a_b@x.co"), "a_b@x.co");
+  assert.equal(normalizeLoginEmail("Dana.Smith+jobs@Acme-HVAC.co"), "dana.smith+jobs@acme-hvac.co");
+  assert.equal(normalizeLoginEmail("a@b"), null);
+  assert.equal(normalizeLoginEmail("a@b.c"), null);
+});

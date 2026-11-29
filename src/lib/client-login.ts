@@ -3,7 +3,8 @@
 export function normalizeLoginEmail(raw: unknown): string | null {
   if (typeof raw !== "string") return null;
   const v = raw.trim().toLowerCase();
-  if (v.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v)) return null;
+  // Conservative on purpose: the email is used in an ilike lookup, where * and % are wildcards.
+  if (v.length > 254 || !/^[a-z0-9._+-]+@[a-z0-9-]+(\.[a-z0-9-]+)*\.[a-z]{2,}$/.test(v)) return null;
   return v;
 }
 
