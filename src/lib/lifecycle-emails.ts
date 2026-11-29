@@ -134,3 +134,86 @@ ${signup}
     ),
   };
 }
+
+export function contactAutoReplyEmail(p: { bookingUrl: string }) {
+  return {
+    subject: "Got your message. Here's what happens next",
+    html: shell(
+      "Thanks, we got your message.",
+      `<p>Vince, Jontri's founder, will reply personally within one business day.</p>
+<p>Want to skip the wait? Book a free 30-minute strategy call and we'll talk through it live.</p>
+${button(p.bookingUrl, "Book a free strategy call")}`,
+    ),
+  };
+}
+
+export function ownerLeadReminderEmail(p: {
+  leads: { email: string; name?: string | null; phone?: string | null; company?: string | null; website?: string | null; summary: string; ageDays: number }[];
+  dashboardUrl: string;
+}) {
+  const n = p.leads.length;
+  const rows = p.leads
+    .map((l) => {
+      const who = [l.name, l.company].filter(Boolean).map((v) => esc(String(v))).join(" · ");
+      const extra = [l.phone ? `<a href="tel:${esc(l.phone)}">${esc(l.phone)}</a>` : "", l.website ? esc(l.website) : ""].filter(Boolean).join(" · ");
+      return `<tr><td style="padding:12px 0;border-bottom:1px solid #eee">
+<strong>${esc(l.email)}</strong>${who ? ` <span style="color:#7a756d">(${who})</span>` : ""}<br>
+${esc(l.summary)} · <span style="color:#7a756d">${l.ageDays} days ago</span>${extra ? `<br>${extra}` : ""}<br>
+<a href="mailto:${esc(l.email)}?subject=${encodeURIComponent("Following up from Jontri")}">Reply</a>
+</td></tr>`;
+    })
+    .join("");
+  return {
+    subject: subj(`${n} lead${n === 1 ? "" : "s"} waiting on a reply`),
+    html: shell(
+      `${n} lead${n === 1 ? "" : "s"} still need a follow-up`,
+      `<p>These people left their details 2+ days ago and are still marked New. Reply, then mark them Contacted in the dashboard.</p>
+<table style="border-collapse:collapse;width:100%">${rows}</table>
+${button(p.dashboardUrl, "Open Leads")}`,
+    ),
+  };
+}
+
+export function mockupReadyEmail(p: { site: string; url: string; bookingUrl: string; signupUrl: string }) {
+  return {
+    subject: subj(`Your new website concept for ${p.site} is ready`),
+    html: shell(
+      `Your redesign of ${esc(p.site)} is ready`,
+      `<p>We rebuilt your homepage using what's on your current site. Take a look on your phone and your computer.</p>
+${button(p.url, "See your new website")}
+<p>Want it live? Book a free strategy call with Vince and we'll walk through it, or sign up and we'll start building.</p>
+${button(p.bookingUrl, "Book a free strategy call")}
+<p><a href="${esc(p.signupUrl)}" style="color:#22a58e;font-weight:600">Sign up</a></p>
+<p style="color:#7a756d;font-size:13px">This private link works for 60 days. Reply to this email with any questions.</p>`,
+    ),
+  };
+}
+
+export function mockupFailedEmail(p: { site: string; bookingUrl: string }) {
+  return {
+    subject: subj(`About your website mockup for ${p.site}`),
+    html: shell(
+      "We couldn't finish your mockup",
+      `<p>Our builder couldn't read enough of ${esc(p.site)} to redesign it automatically. Vince will build yours personally. Book a quick call and he'll show you a concept.</p>
+${button(p.bookingUrl, "Book a free strategy call")}`,
+    ),
+  };
+}
+
+export function ownerMockupLeadEmail(p: { email: string; site: string; outcome: "ready" | "failed" | "capped"; url?: string; dashboardUrl: string }) {
+  const what =
+    p.outcome === "ready"
+      ? `Their mockup is ready and was emailed to them.${p.url ? ` ${button(p.url, "View the mockup")}` : ""}`
+      : p.outcome === "capped"
+        ? "The daily cap was reached, so no mockup was built. They were told you'd build one personally."
+        : "The build failed. They were sent an apology with your booking link.";
+  return {
+    subject: subj(`Mockup lead: ${p.site} (${p.email})`),
+    html: shell(
+      `Mockup lead: ${esc(p.site)}`,
+      `<p><strong>${esc(p.email)}</strong> asked for a redesign of ${esc(p.site)}.</p>
+<p>${what}</p>
+${button(p.dashboardUrl, "Open Leads")}`,
+    ),
+  };
+}

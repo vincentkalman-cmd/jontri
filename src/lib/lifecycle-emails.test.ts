@@ -1,6 +1,17 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { ownerNewSignupEmail, clientWelcomeEmail, clientReadyForReviewEmail, ownerFeedbackEmail, siteFixPlanEmail } from "./lifecycle-emails.ts";
+import {
+  ownerNewSignupEmail,
+  clientWelcomeEmail,
+  clientReadyForReviewEmail,
+  ownerFeedbackEmail,
+  siteFixPlanEmail,
+  contactAutoReplyEmail,
+  ownerLeadReminderEmail,
+  mockupReadyEmail,
+  mockupFailedEmail,
+  ownerMockupLeadEmail,
+} from "./lifecycle-emails.ts";
 
 test("welcome email links the portal and booking page and lists needs", () => {
   const e = clientWelcomeEmail({ contactName: "Dana", businessName: "Haul Hero", portalUrl: "https://jontri.com/p/tok", bookingUrl: "https://cal.example/x", needs: ["Add the chatbot code"], awaitingProposal: false });
@@ -53,4 +64,45 @@ test("fix-plan email invites them to sign up for the full audit", () => {
   assert.match(e.html, /Want the full picture\?/);
   assert.match(e.html, /recommend Summit HVAC/);
   assert.match(e.html, /href="https:\/\/jontri\.com\/onboarding"/);
+});
+
+test("contact auto-reply promises a reply and offers the booking link", () => {
+  const e = contactAutoReplyEmail({ bookingUrl: "https://cal.example/x" });
+  assert.match(e.subject, /got your message/i);
+  assert.match(e.html, /one business day/);
+  assert.match(e.html, /href="https:\/\/cal\.example\/x"/);
+});
+
+test("lead reminder lists each lead with a reply link, escaped", () => {
+  const e = ownerLeadReminderEmail({
+    leads: [
+      { email: "pat@northwind-aviation.com", name: "Pat", phone: "720-555-0101", company: "Northwind", website: "northwind-aviation.com", summary: "Scored northwind-aviation.com", ageDays: 3 },
+      { email: "x@y.co", summary: "<script>x</script>", ageDays: 2 },
+    ],
+    dashboardUrl: "https://jontri.com/dashboard",
+  });
+  assert.match(e.subject, /2 leads/);
+  assert.match(e.html, /href="mailto:pat@northwind-aviation\.com/);
+  assert.match(e.html, /3 days/);
+  assert.match(e.html, /href="https:\/\/jontri\.com\/dashboard"/);
+  assert.equal(e.html.includes("<script>"), false);
+  assert.match(ownerLeadReminderEmail({ leads: [{ email: "a@b.co", summary: "s", ageDays: 2 }], dashboardUrl: "d" }).subject, /1 lead /);
+});
+
+test("mockup ready email links the mockup, booking and sign-up", () => {
+  const e = mockupReadyEmail({ site: "summit.com", url: "https://jontri.com/mockup/abc", bookingUrl: "https://cal.example/x", signupUrl: "https://jontri.com/onboarding" });
+  assert.match(e.subject, /summit\.com/);
+  for (const href of ["https://jontri.com/mockup/abc", "https://cal.example/x", "https://jontri.com/onboarding"]) assert.ok(e.html.includes(`href="${href}"`), href);
+});
+
+test("mockup failed email apologizes and offers a call", () => {
+  const e = mockupFailedEmail({ site: "summit.com", bookingUrl: "https://cal.example/x" });
+  assert.match(e.html, /couldn't/i);
+  assert.match(e.html, /href="https:\/\/cal\.example\/x"/);
+});
+
+test("owner mockup lead email says what happened", () => {
+  assert.match(ownerMockupLeadEmail({ email: "a@b.co", site: "b.co", outcome: "ready", url: "https://jontri.com/mockup/abc", dashboardUrl: "d" }).html, /href="https:\/\/jontri\.com\/mockup\/abc"/);
+  assert.match(ownerMockupLeadEmail({ email: "a@b.co", site: "b.co", outcome: "capped", dashboardUrl: "d" }).html, /daily cap/i);
+  assert.match(ownerMockupLeadEmail({ email: "a@b.co", site: "b.co", outcome: "failed", dashboardUrl: "d" }).subject, /b\.co/);
 });
