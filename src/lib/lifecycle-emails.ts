@@ -65,6 +65,62 @@ export function ownerPhoneChoiceEmail(p: { business: string; choice: "keep" | "n
   };
 }
 
+const SCORE_NAMES: Record<string, string> = { seo: "Google SEO", ai: "AI search", speed: "Speed & mobile", trust: "Trust signals" };
+
+export function clientWeeklySummaryEmail(p: {
+  contactName: string; business: string;
+  calls?: { answered: number; handedOff: number; avgMinutes: number; afterHours?: number };
+  chat?: { conversations: number; leads: number };
+  scores?: { now: Record<string, number>; prev?: Record<string, number> };
+  checksPassed: string[]; bookingUrl: string; portalUrl: string;
+}) {
+  const parts: string[] = [];
+  if (p.calls && p.calls.answered > 0) {
+    const extra = [
+      typeof p.calls.afterHours === "number" ? `<strong>${p.calls.afterHours}</strong> outside business hours` : "",
+      p.calls.handedOff ? `<strong>${p.calls.handedOff}</strong> handed to your team` : "",
+      `about ${p.calls.avgMinutes} min each`,
+    ].filter(Boolean).join(" · ");
+    parts.push(`<p><strong>Calls:</strong> <strong>${p.calls.answered}</strong> calls answered (${extra}).</p>`);
+  }
+  if (p.chat && (p.chat.conversations > 0 || p.chat.leads > 0)) {
+    parts.push(`<p><strong>Chatbot:</strong> <strong>${p.chat.conversations}</strong> conversations, <strong>${p.chat.leads}</strong> new leads captured.</p>`);
+  }
+  if (p.scores && Object.keys(p.scores.now).length) {
+    const rows = Object.entries(p.scores.now).map(([k, v]) => {
+      const before = p.scores?.prev?.[k];
+      const diff = typeof before === "number" ? v - before : 0;
+      const mark = diff > 0 ? ` ▲ ${diff}` : diff < 0 ? ` ▼ ${-diff}` : "";
+      return `<li>${esc(SCORE_NAMES[k] || k)}: <strong>${v}</strong>/100${mark}</li>`;
+    });
+    parts.push(`<p><strong>Website scores:</strong></p><ul>${rows.join("")}</ul>`);
+  }
+  const body = parts.length
+    ? parts.join("\n")
+    : "<p>A quiet week. Your AI crew is standing by and ready for the next customer.</p>";
+  const checks = p.checksPassed.length ? `<p style="color:#7a756d;font-size:13px">Weekly health check passed: ${p.checksPassed.map(esc).join(" · ")}.</p>` : "";
+  return {
+    subject: subj(`Your AI crew this week: ${p.business}`),
+    html: shell(
+      `This week at ${esc(p.business)}`,
+      `<p>Hi ${esc(p.contactName || "there")},</p>\n${body}\n${checks}\n<p>Want to get more out of it? <a href="${esc(p.bookingUrl)}">Book a quick call</a>.</p>\n${button(p.portalUrl, "Open your portal")}`,
+    ),
+  };
+}
+
+export function ownerWeeklyDigestEmail(p: { weekStart: string; healthy: number; attention: { business: string; problems: string[] }[]; pending: string[]; failedSends: string[]; reviewUrl: string }) {
+  const n = p.attention.length;
+  const list = n
+    ? `<ul>${p.attention.map((a) => `<li><strong>${esc(a.business)}</strong>: ${a.problems.map(esc).join("; ")}</li>`).join("")}</ul>`
+    : "<p>Everything checked out.</p>";
+  const pending = p.pending.length ? `<p>Still checking: ${p.pending.map(esc).join(", ")}.</p>` : "";
+  const failed = p.failedSends.length ? `<p>Summary email failed for: ${p.failedSends.map(esc).join(", ")}.</p>` : "";
+  return {
+    subject: subj(`Weekly audit: ${p.healthy} healthy, ${n} need${n === 1 ? "s" : ""} attention`),
+    html: shell(`Weekly audit (week of ${esc(p.weekStart)})`, `${list}\n${pending}\n${failed}\n${button(p.reviewUrl, "Open the Review tab")}`),
+  };
+}
+
 export function clientPaymentLinkEmail(p: { contactName: string; business: string; monthlyDollars: number; payUrl: string }) {
   const price = formatUsd(p.monthlyDollars * 100);
   return {

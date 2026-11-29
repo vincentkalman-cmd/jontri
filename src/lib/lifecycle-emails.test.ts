@@ -17,6 +17,8 @@ import {
   ownerDraftsReadyEmail,
   clientServiceReadyEmail,
   ownerPhoneChoiceEmail,
+  clientWeeklySummaryEmail,
+  ownerWeeklyDigestEmail,
 } from "./lifecycle-emails.ts";
 
 test("welcome email links the portal and booking page and lists needs", () => {
@@ -167,4 +169,33 @@ test("phone choice email says which choice and to get the number", () => {
   assert.match(e.subject, /Acme/);
   assert.match(e.html, /keep their current number/i);
   assert.match(e.html, /Get phone number/);
+});
+
+test("weekly summary: sections only when there is data; score changes marked", () => {
+  const e = clientWeeklySummaryEmail({
+    contactName: "Dana", business: "Acme <x>",
+    calls: { answered: 14, handedOff: 2, avgMinutes: 2.5, afterHours: 5 },
+    scores: { now: { seo: 82, trust: 60 }, prev: { seo: 80, trust: 60 } },
+    checksPassed: ["AI receptionist is online"], bookingUrl: "https://cal.com/x", portalUrl: "https://jontri.com/p/t",
+  });
+  assert.match(e.subject, /Your AI crew this week: Acme <x>/);
+  assert.match(e.html, /14<\/strong> calls answered/);
+  assert.match(e.html, /5<\/strong> outside business hours/);
+  assert.match(e.html, /▲ 2/);
+  assert.doesNotMatch(e.html, /Chatbot/);
+  assert.match(e.html, /Acme &lt;x&gt;/);
+});
+
+test("weekly summary: quiet week says it's standing by and lists passed checks", () => {
+  const e = clientWeeklySummaryEmail({ contactName: "Dana", business: "Acme", checksPassed: ["Chatbot answered a test question"], bookingUrl: "b", portalUrl: "p" });
+  assert.match(e.html, /standing by/i);
+  assert.match(e.html, /Chatbot answered a test question/);
+});
+
+test("owner digest: counts, problems, still-checking and failed sends", () => {
+  const e = ownerWeeklyDigestEmail({ weekStart: "2026-11-30", healthy: 6, attention: [{ business: "Acme", problems: ["Chatbot code on website: missing"] }], pending: ["Bolt"], failedSends: ["Cedar"], reviewUrl: "https://jontri.com/dashboard?view=review" });
+  assert.match(e.subject, /6 healthy, 1 needs? attention/);
+  assert.match(e.html, /Chatbot code on website: missing/);
+  assert.match(e.html, /Bolt/);
+  assert.match(e.html, /Cedar/);
 });
