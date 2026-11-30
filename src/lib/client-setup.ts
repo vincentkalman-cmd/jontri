@@ -32,7 +32,7 @@ export async function runClientSetup(slug: string, origin: string, opts: { servi
   ]);
   if (!freshClient) return { ok: false, status: 404, error: "Client was removed during setup." };
   const merged = mergeSetupResults(freshCfg?.config || {}, freshClient.services || {}, results, now);
-  const services = stampDrafts(merged.services as Record<string, Svc>, results.map((r) => r.service), now, String(freshClient.stage || ""));
+  const services = stampDrafts(merged.services as Record<string, Svc>, results.filter((r) => !r.keep).map((r) => r.service), now, String(freshClient.stage || ""));
   const existing: ChecklistItem[] = Array.isArray(freshClient.checklist) ? freshClient.checklist : [];
   const checklist = buildChecklist(allKeys, existing);
 

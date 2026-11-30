@@ -25,3 +25,9 @@ create table if not exists public.site_versions (
   unique (slug, version)
 );
 alter table public.site_versions enable row level security;
+
+-- Review fix: separate owner preview link (drafts) from the client's (approved only).
+alter table public.sites add column if not exists owner_token text;
+update public.sites set owner_token = replace(replace(replace(encode(gen_random_bytes(16), 'base64'), '+', '-'), '/', '_'), '=', '') where owner_token is null;
+alter table public.sites alter column owner_token set not null;
+create unique index if not exists sites_owner_token_key on public.sites (owner_token);

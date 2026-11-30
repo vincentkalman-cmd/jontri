@@ -21,6 +21,8 @@ export interface ProvisionResult {
   /** Merged into client_configs.config[service]. */
   configPatch?: Record<string, unknown>;
   /** Safe-to-show extras for the dashboard result screen. */
+  /** Leave the stored service record as it is (e.g. a website build already running or client-approved). */
+  keep?: boolean;
   embedCode?: string;
   assistantId?: string;
   scores?: Record<string, number>;
@@ -216,7 +218,9 @@ export async function provisionService(service: string, slug: string, cfg: Cfg, 
       return provisionAiSeo(cfg);
     case "website":
       try {
-        await startSiteBuild(slug, origin);
+        const started = await startSiteBuild(slug, origin);
+        if (started === "busy") return { service: "website", status: "pending", detail: "A website build is already running.", keep: true };
+        if (started === "approved") return { service: "website", status: "active", detail: "The client already approved this website.", keep: true };
         return { service: "website", status: "pending", detail: "Building pages (about 3 minutes). Refresh to check." };
       } catch (e) {
         return { service: "website", status: "error", detail: `Couldn't start the website build: ${e instanceof Error ? e.message : "unknown error"}` };

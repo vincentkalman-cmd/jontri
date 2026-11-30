@@ -20,7 +20,7 @@ export const metadata: Metadata = { title: "Website preview · Jontri", robots: 
 export default async function SitePreviewPage({ params }: { params: Promise<{ token: string; path?: string[] }> }) {
   const { token, path } = await params;
   const site = await getSiteByToken(token);
-  const version = site ? previewVersion(site) : null;
+  const version = site ? previewVersion(site, site.viewer) : null;
   if (!site || !version) notFound();
   const current = "/" + (path || []).join("/");
   const page = await getSitePage(site.slug, version, current);

@@ -10,7 +10,7 @@ const notFound = () => new NextResponse("Not found", { status: 404, headers: { "
 export async function GET(_req: Request, { params }: { params: Promise<{ token: string; path?: string[] }> }) {
   const { token, path } = await params;
   const site = await getSiteByToken(token);
-  const version = site ? previewVersion(site) : null;
+  const version = site ? previewVersion(site, site.viewer) : null;
   if (!site || !version) return notFound();
   const pagePath = "/" + (path || []).join("/");
   const page = await getSitePage(site.slug, version, pagePath === "/" ? "/" : pagePath.replace(/\/+$/, ""));

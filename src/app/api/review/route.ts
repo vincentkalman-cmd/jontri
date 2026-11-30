@@ -13,8 +13,8 @@ export async function GET(request: NextRequest) {
   const { data: clients, error } = await sb.from("clients").select("slug, name, services");
   if (error) return NextResponse.json({ error: error.message }, { status: 500 });
   // A website build whose function died stays "building": after 10 minutes, turn it into a failed card with Rebuild.
-  const { data: siteRows } = await sb.from("sites").select("slug, status, build_started_at, preview_token");
-  const previewBySlug = new Map((siteRows || []).map((s) => [s.slug as string, `/site-preview/${s.preview_token}`]));
+  const { data: siteRows } = await sb.from("sites").select("slug, status, build_started_at, owner_token");
+  const previewBySlug = new Map((siteRows || []).map((s) => [s.slug as string, `/site-preview/${s.owner_token}`]));
   for (const s of siteRows || []) {
     if (!staleBuild(s as { status: string; build_started_at: string | null }, Date.now())) continue;
     await sb.from("sites").update({ status: "failed", error: "Build timed out", updated_at: new Date().toISOString() }).eq("slug", s.slug).eq("status", "building");

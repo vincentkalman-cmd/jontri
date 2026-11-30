@@ -48,3 +48,9 @@ test("merge keeps changes made while setup ran and applies only the patches", ()
   assert.deepEqual(services.chatbot, { status: "error", detail: "boom", updated_at: "t1" });
   assert.deepEqual(services.extra, { status: "manual", updated_at: "t0" });
 });
+
+test("a 'keep' result (website already building or client-approved) never overwrites the stored record", () => {
+  const fresh = { website: { status: "active", review: "draft", built_at: "2026-12-01T10:00:00Z", updated_at: "x" } };
+  const merged = mergeSetupResults({}, fresh, [{ service: "website", status: "pending", detail: "Building", keep: true }], "2026-12-01T10:01:00Z");
+  assert.deepEqual(merged.services.website, fresh.website);
+});

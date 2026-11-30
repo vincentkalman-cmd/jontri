@@ -1,19 +1,64 @@
-/** Website pages: sanitize model HTML, build JSON-LD from known facts only, assemble full documents. Pure — type imports only. */
+/** Website pages: sanitize model HTML (allow-list parser), build JSON-LD from known facts only, assemble full documents. */
+import sanitizeHtml from "sanitize-html";
 import type { SitePlan, SitePage, SiteFacts } from "./site-plan";
 
 const esc = (v: string) => v.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 
+// A real HTML parser with an allow-list: these pages go live unsandboxed on clients' domains (3b),
+// so regex cleaning isn't enough (nested tags, encoded "javascript:", slash-separated handlers…).
+const ALLOWED_TAGS = [
+  "header", "footer", "nav", "main", "section", "article", "aside", "div", "span", "p", "br", "hr",
+  "h1", "h2", "h3", "h4", "h5", "h6", "strong", "em", "b", "i", "small", "blockquote", "address", "time",
+  "ul", "ol", "li", "dl", "dt", "dd", "a", "img", "figure", "figcaption", "picture",
+  "table", "thead", "tbody", "tr", "th", "td", "caption",
+  "form", "fieldset", "legend", "label", "input", "textarea", "select", "option", "button",
+];
+
+const SANITIZE: sanitizeHtml.IOptions = {
+  allowedTags: ALLOWED_TAGS,
+  allowedAttributes: {
+    "*": ["class", "id", "role", "aria-*", "title", "lang"],
+    a: ["href", "target", "rel"],
+    img: ["src", "alt", "width", "height", "loading", "decoding"],
+    time: ["datetime"],
+    form: ["action", "method"],
+    label: ["for"],
+    input: ["type", "name", "placeholder", "required", "autocomplete", "inputmode", "value"],
+    textarea: ["name", "placeholder", "required", "rows"],
+    select: ["name", "required"],
+    option: ["value", "selected"],
+    button: ["type"],
+    th: ["scope", "colspan", "rowspan"],
+    td: ["colspan", "rowspan"],
+  },
+  allowedSchemes: ["http", "https", "tel", "mailto"],
+  allowedSchemesByTag: { img: ["https", "data"] },
+  allowProtocolRelative: false,
+  disallowedTagsMode: "discard",
+  transformTags: {
+    form: () => ({ tagName: "form", attribs: { action: "#" } }),
+    // Images: https, or inline data only when it really is an image.
+    img: (tagName, attribs) => {
+      const src = attribs.src || "";
+      if (/^data:/i.test(src) && !/^data:image\/(png|jpe?g|gif|webp|avif);/i.test(src)) delete attribs.src;
+      return { tagName, attribs };
+    },
+  },
+};
+
 export function sanitizeSiteFragment(html: string): string {
-  return (html || "")
-    .replace(/<script\b[\s\S]*?<\/script\s*>/gi, "")
-    .replace(/<script\b[^>]*>/gi, "")
-    .replace(/<(iframe|object)\b[\s\S]*?<\/\1\s*>/gi, "")
-    .replace(/<(iframe|object|embed|base)\b[^>]*>/gi, "")
-    .replace(/<meta\b[^>]*http-equiv[^>]*>/gi, "")
-    .replace(/\s+on[a-z]+\s*=\s*("[^"]*"|'[^']*'|[^\s>]+)/gi, "")
-    .replace(/\s(href|src|action|formaction|xlink:href)\s*=\s*("|')?\s*(?:javascript|vbscript):[^"'>]*\2?/gi, ' $1="#"')
-    .replace(/\s(href|src)\s*=\s*("|')?\s*data:(?!image\/)[^"'>]*\2?/gi, ' $1="#"')
-    .replace(/<form\b[^>]*>/gi, '<form action="#">');
+  return sanitizeHtml(html || "", SANITIZE);
+}
+
+/** Layout CSS goes inside <style>: no way to close the tag, import remote CSS, or run script-like values. */
+export function sanitizeCss(css: string): string {
+  return (css || "")
+    .replace(/</g, "")
+    .replace(/@import[^;]*;?/gi, "")
+    .replace(/url\(\s*['"]?\s*(javascript|vbscript|data:text)[^)]*\)/gi, "none")
+    .replace(/expression\s*\(/gi, "(")
+    .replace(/behavior\s*:[^;}]*;?/gi, "")
+    .replace(/-moz-binding\s*:[^;}]*;?/gi, "");
 }
 
 export function localBusinessJsonLd(f: Pick<SiteFacts, "name" | "phone" | "address" | "site" | "hours" | "area" | "industry">): Record<string, unknown> {
@@ -52,7 +97,7 @@ export function assemblePage(a: { plan: SitePlan; layout: { css: string; header:
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="${esc(fonts)}">
 <style>${BASE_CSS}</style>
-<style>${a.layout.css.replace(/<\/style/gi, "")}</style>
+<style>${sanitizeCss(a.layout.css)}</style>
 <style>${GUARD_CSS}</style>
 <script type="application/ld+json">${ld}</script>
 </head>

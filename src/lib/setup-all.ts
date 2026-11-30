@@ -32,6 +32,8 @@ export function mergeSetupResults(
   const config: Record<string, unknown> = { ...freshConfig };
   const services: Record<string, ServiceStatus> = { ...freshServices };
   for (const r of results) {
+    // "keep": the service is handled elsewhere right now (a website build in progress or already client-approved).
+    if (r.keep) continue;
     if (r.configPatch) {
       const cur = config[r.service];
       config[r.service] = { ...(cur && typeof cur === "object" ? (cur as Record<string, unknown>) : {}), ...r.configPatch };

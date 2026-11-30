@@ -134,7 +134,9 @@ export function parsePageBody(text: string): string | null {
 }
 
 /** Which saved version the private preview shows: the draft while the owner reviews, otherwise the approved one. */
-export function previewVersion(site: { status: string; draft_version: number | null; approved_version: number | null }): number | null {
+export function previewVersion(site: { status: string; draft_version: number | null; approved_version: number | null }, viewer: "owner" | "client" = "owner"): number | null {
+  // The client's link only ever shows what Vince approved, never a draft.
+  if (viewer === "client") return site.approved_version;
   if (site.status === "owner_review" || site.status === "failed") return site.draft_version;
   if (site.status === "client_review" || site.status === "changes" || site.status === "client_approved") return site.approved_version ?? site.draft_version;
   return site.approved_version;

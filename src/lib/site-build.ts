@@ -18,20 +18,37 @@ export async function ensureSite(slug: string): Promise<{ preview_token: string 
   const { data } = await sb.from("sites").select("preview_token").eq("slug", slug).maybeSingle();
   if (data) return data as { preview_token: string };
   const token = newMockupId(randomBytes);
-  const { error } = await sb.from("sites").insert({ slug, preview_token: token, status: "building" });
+  const { error } = await sb.from("sites").insert({ slug, preview_token: token, owner_token: newMockupId(randomBytes), status: "building" });
   if (error) throw new Error(error.message);
   return { preview_token: token };
 }
 
-/** Mark the site building and start the build in its own function (own 300s budget). */
-export async function startSiteBuild(slug: string, origin: string): Promise<void> {
-  await ensureSite(slug);
-  await getSupabaseAdmin().from("sites").update({ status: "building", error: null, build_started_at: new Date().toISOString(), updated_at: new Date().toISOString() }).eq("slug", slug);
+/**
+ * Claim the site for a build and start it in its own function (own 300s budget).
+ * "busy": a build is already running (started under 10 minutes ago). "approved": the client approved it; never rebuild over that.
+ */
+export async function startSiteBuild(slug: string, origin: string): Promise<"started" | "busy" | "approved"> {
   const secret = process.env.CRON_SECRET;
   if (!secret) throw new Error("CRON_SECRET isn't set, so the website build can't start.");
+  await ensureSite(slug);
+  const sb = getSupabaseAdmin();
+  const { data: cur } = await sb.from("sites").select("status, build_started_at").eq("slug", slug).maybeSingle();
+  if (cur?.status === "client_approved") return "approved";
+  const now = new Date().toISOString();
+  const staleBefore = new Date(Date.now() - 10 * 60_000).toISOString();
+  // Conditional claim: only one build at a time (a stuck one can be taken over after 10 minutes).
+  const { data: claimed } = await sb
+    .from("sites")
+    .update({ status: "building", error: null, build_started_at: now, updated_at: now })
+    .eq("slug", slug)
+    .or(`status.neq.building,build_started_at.is.null,build_started_at.lt.${staleBefore}`)
+    .select("slug")
+    .maybeSingle();
+  if (!claimed) return "busy";
   // Don't wait for the build itself; just make sure the request went out.
   void fetch(`${origin}/api/sites/build/${encodeURIComponent(slug)}`, { method: "POST", headers: { Authorization: `Bearer ${secret}` }, signal: AbortSignal.timeout(280_000) }).catch(() => {});
   await new Promise((r) => setTimeout(r, 1500));
+  return "started";
 }
 
 const LINK_WORDS = /service|about|contact|repair|install|team|area|what-we-do|our-work/i;

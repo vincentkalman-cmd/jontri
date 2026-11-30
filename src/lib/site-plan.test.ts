@@ -97,3 +97,10 @@ test("layout prompt keeps the nav on one line and defines form styles", async ()
   assert.match(sys, /scroll/i);
   assert.ok(SITE_CLASSES.includes(".form"));
 });
+
+test("client preview link only ever shows the client-approved version", () => {
+  assert.equal(previewVersion({ status: "owner_review", draft_version: 4, approved_version: 3 }, "client"), 3);
+  assert.equal(previewVersion({ status: "failed", draft_version: 2, approved_version: null }, "client"), null);
+  assert.equal(previewVersion({ status: "client_review", draft_version: 3, approved_version: 3 }, "client"), 3);
+  assert.equal(previewVersion({ status: "owner_review", draft_version: 4, approved_version: 3 }, "owner"), 4);
+});

@@ -61,3 +61,45 @@ test("guard CSS after the layout keeps side padding and usable form fields", () 
   assert.match(html.slice(guardAt), /\.container\{[^}]*padding-inline:[^}]*!important/);
   assert.match(html, /input,textarea,select\{[^}]*width:100%[^}]*min-height:44px/);
 });
+
+test("sanitizer survives known bypasses (nesting, slash-handlers, encoded schemes, unclosed tags, svg/math, formaction)", async () => {
+  const { sanitizeSiteFragment } = await import("./site-html.ts");
+  const payloads = [
+    "<scr<script>ipt src=https://evil/x.js>",
+    "<me<meta>ta http-equiv=refresh content='0;url=https://evil'>",
+    "<img/src=x/onerror=alert(1)>",
+    "<svg/onload=alert(1)>",
+    '<a href="&#106;avascript:alert(1)">x</a>',
+    "<a href=\"java\tscript:alert(1)\">x</a>",
+    "<a href=\"java\nscript:alert(1)\">x</a>",
+    '<a href="javascript&colon;alert(1)">x</a>',
+    '<form><button formaction="&#x6a;avascript:alert(1)">b</button></form>',
+    "<script src=https://evil/x.js",
+    "<math><mi xlink:href='javascript:alert(1)'>m</mi></math>",
+    "<style>body{background:url(javascript:alert(1))}</style>",
+    "<link rel=import href=https://evil>",
+    "<iframe srcdoc='<script>alert(1)</script>'></iframe>",
+    '<div style="background:url(javascript:alert(1))">d</div>',
+  ];
+  for (const p of payloads) {
+    const out = sanitizeSiteFragment(`<main>${p}</main>`);
+    assert.doesNotMatch(out, /<script|<svg|<math|<style|<link|<iframe|<meta|\son[a-z]+\s*=|javascript|formaction|srcdoc|style=/i, `${p} -> ${out}`);
+  }
+  // Ordinary site markup survives.
+  const ok = sanitizeSiteFragment('<main><section class="section"><div class="container"><h1>Hi</h1><a class="btn" href="tel:+13035550100">Call</a><a href="/about">About</a><img src="https://x.co/a.jpg" alt="a"><form action="https://evil"><label for="n">Name</label><input id="n" name="n" type="text"><textarea name="m"></textarea><button type="submit">Send</button></form></div></section></main>');
+  assert.match(ok, /<h1>Hi<\/h1>/);
+  assert.match(ok, /href="tel:\+13035550100"/);
+  assert.match(ok, /href="\/about"/);
+  assert.match(ok, /<img src="https:\/\/x\.co\/a\.jpg" alt="a" \/?>/);
+  assert.match(ok, /<form action="#">/);
+  assert.match(ok, /<input id="n" name="n" type="text" \/?>/);
+});
+
+test("layout CSS can't close its style tag or pull in remote code", async () => {
+  const { sanitizeCss } = await import("./site-html.ts");
+  for (const css of ["a{}</sty</stylele><script>alert(1)</script>", "@import url(https://evil/x.css);body{}", "body{background:url(javascript:alert(1))}", "x{behavior:url(x.htc);width:expression(alert(1))}"]) {
+    const out = sanitizeCss(css);
+    assert.doesNotMatch(out, /<|@import|javascript:|expression\(|behavior:/i, `${css} -> ${out}`);
+  }
+  assert.equal(sanitizeCss(".a>.b{color:#111}"), ".a>.b{color:#111}");
+});
