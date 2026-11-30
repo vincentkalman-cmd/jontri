@@ -6,6 +6,14 @@ import { previewVersion } from "@/lib/site-plan";
 import { mockupBtn } from "@/app/mockup/[id]/ui";
 
 export const dynamic = "force-dynamic";
+
+/** "/" → Home, "/services/drain-cleaning" → Drain cleaning. Short labels for the preview's page list. */
+function navLabel(path: string): string {
+  if (path === "/") return "Home";
+  const last = path.split("/").filter(Boolean).pop() || "";
+  const words = last.replace(/-/g, " ");
+  return (words.charAt(0).toUpperCase() + words.slice(1)).slice(0, 28);
+}
 export const metadata: Metadata = { title: "Website preview · Jontri", robots: { index: false, follow: false }, referrer: "no-referrer" };
 
 // Private website preview: a page list on top, the site itself in a sandboxed frame (no access to jontri.com).
@@ -36,7 +44,7 @@ export default async function SitePreviewPage({ params }: { params: Promise<{ to
                 aria-current={p.path === current ? "page" : undefined}
                 className={`${mockupBtn} whitespace-nowrap ${p.path === current ? "bg-accent/15 text-accent" : "text-text-secondary hover:bg-white/[.06] hover:text-text-primary"}`}
               >
-                {p.path === "/" ? "Home" : p.title.split(/[|–—-]/)[0].trim().slice(0, 28)}
+                {navLabel(p.path)}
               </a>
             ))}
           </nav>

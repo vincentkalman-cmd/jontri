@@ -51,6 +51,9 @@ ${f.pagesText.map((p) => `--- ${p.url}\n${p.text}`).join("\n\n")}
 </website_content>`;
 }
 
+/** The class names the layout's CSS defines and every page uses, so pages line up with the shared design. */
+export const SITE_CLASSES = ".container (centered column, max-width ~1120px, side padding), .section (vertical spacing), .section-dark (dark brand background with light text AND light, underlined links), .hero, .lead (larger intro text), .cards (responsive grid: 1 column on phones, 2-3 on desktop), .card (elevated surface with padding, radius, tinted shadow), .btn, .btn-primary, .btn-secondary (buttons never wrap: white-space:nowrap; min height 44px), .eyebrow (small label above headings)";
+
 const instr = (s: string) => (s.trim() ? `\n\nInstructions (always follow):\n${s.trim()}` : "");
 
 export function buildPlanPrompt(f: SiteFacts, instructions: string): { system: string; user: string } {
@@ -103,7 +106,8 @@ Output exactly three tagged blocks and nothing else:
 <css>…complete CSS for the whole site (mobile-first, CSS variables for the brand colors, layered tinted shadows, generous line-height, visible :focus-visible states, hover/active states; only animate transform and opacity; no @import)…</css>
 <header>…a <header> element: business name as text logo linking to "/", nav links to every page path, a "Call" button (tel:) if a phone is known…</header>
 <footer>…a <footer> element: name, phone, address, hours and area served only when known, nav links…</footer>
-No <script>. Use classes only (no inline event handlers).`;
+No <script>. Use classes only (no inline event handlers).
+The CSS MUST define these classes, which every page will use: ${SITE_CLASSES}. Header and footer content sits inside .container.`;
   const user = `Plan:\n${JSON.stringify(plan)}\n\n${factsBlock({ ...f, pagesText: [] })}${instr(instructions)}`;
   return { system, user };
 }
@@ -117,7 +121,8 @@ export function parseLayout(text: string): { css: string; header: string; footer
 
 export function buildPagePrompt(plan: SitePlan, page: SitePage, f: SiteFacts, instructions: string): { system: string; user: string } {
   const system = `You write one page of a small-business website. ${HONESTY}
-Output ONLY one <main>…</main> element (no <html>, <head>, header or footer; those are shared). Exactly one <h1>. Use the shared stylesheet's classes and semantic HTML (section, h2, p, ul, a). Images only from the given URLs (with descriptive alt text) or none. No <script>, no inline event handlers.
+Output ONLY one <main>…</main> element (no <html>, <head>, header or footer; those are shared). Exactly one <h1>.
+Structure: <main> contains only <section class="section"> elements (use "section section-dark" or "hero section-dark" for dark bands); every section's content goes inside <div class="container">. Use the shared classes, never inline styles: ${SITE_CLASSES}. Lists of services or reasons use .cards with .card items, not plain bullet lists. Use the shared stylesheet's classes and semantic HTML (section, h2, p, ul, a). Images only from the given URLs (with descriptive alt text) or none. No <script>, no inline event handlers.
 Page: ${page.kind}. ${page.kind === "service" ? `Service: ${page.name}. Explain what it is, who it's for, the process and why this business, using only real facts; end with a call-to-action to call or book.` : ""}${page.kind === "contact" ? 'Include a simple contact form (name, email, phone, message) with action="#" and the note "Form goes live with your site."' : ""}${page.kind === "home" ? "Hero with the tagline and one primary call to action, then services (linking to each service page), why choose us (real facts only), area served, and a closing call to action." : ""}`;
   const user = `Plan:\n${JSON.stringify(plan)}\n\nThis page: ${JSON.stringify(page)}\n\n${factsBlock(f)}${instr(instructions)}`;
   return { system, user };

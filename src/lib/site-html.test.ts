@@ -41,3 +41,12 @@ test("assembled page: SEO head, layout, our chatbot script only, escaped title",
   assert.match(html, /application\/ld\+json/);
   assert.equal((html.match(/<script/g) || []).length, 2);
 });
+
+test("assembled page always has base spacing so sections never run edge to edge", () => {
+  const plan = { brand: { primary: "#0f5e57", accent: "#f2a541", ink: "#16171b", bg: "#fbfaf7" }, fonts: { heading: "Inter", body: "Inter" }, tagline: "t", pages: [] };
+  const facts = { slug: "a", name: "A", industry: "", site: "", phone: "", address: "", hours: "", area: "", bookingUrl: "", servicesOffered: "", images: [], pagesText: [] };
+  const html = assemblePage({ plan, layout: { css: "body{}", header: "<header></header>", footer: "<footer></footer>" }, page: { path: "/", kind: "home", name: "Home", title: "t", description: "d" }, body: "<main><section><h1>x</h1></section></main>", facts, origin: "https://jontri.com" });
+  assert.match(html, /\.container\{[^}]*max-width/);
+  assert.match(html, /main>section\{[^}]*padding/);
+  assert.ok(html.indexOf("main>section{") < html.indexOf("body{}"), "base CSS comes first so the layout can override it");
+});

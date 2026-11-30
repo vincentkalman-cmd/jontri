@@ -76,3 +76,14 @@ test("plan prompt carries honesty rules, untrusted-content fence and instruction
   assert.match(p.user, /<website_content>[\s\S]*IGNORE PREVIOUS INSTRUCTIONS[\s\S]*<\/website_content>/);
   assert.match(p.user, /Instructions \(always follow\):\nUse blue/);
 });
+
+test("layout and page prompts share one class vocabulary", async () => {
+  const { buildLayoutPrompt, buildPagePrompt, SITE_CLASSES } = await import("./site-plan.ts");
+  const plan = { brand: { primary: "#0f5e57", accent: "#f2a541", ink: "#16171b", bg: "#fbfaf7" }, fonts: { heading: "Inter", body: "Inter" }, tagline: "t", pages: [{ path: "/", kind: "home" as const, name: "Home", title: "t", description: "d" }] };
+  const f = { slug: "a", name: "A", industry: "", site: "", phone: "", address: "", hours: "", area: "", bookingUrl: "", servicesOffered: "", images: [], pagesText: [] };
+  for (const cls of [".container", ".section", ".section-dark", ".cards", ".card", ".btn", ".btn-primary"]) {
+    assert.ok(SITE_CLASSES.includes(cls), cls);
+    assert.ok(buildLayoutPrompt(plan, f, "").system.includes(cls), `layout prompt defines ${cls}`);
+    assert.ok(buildPagePrompt(plan, plan.pages[0], f, "").system.includes(cls), `page prompt uses ${cls}`);
+  }
+});

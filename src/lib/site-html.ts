@@ -26,6 +26,13 @@ export function localBusinessJsonLd(f: Pick<SiteFacts, "name" | "phone" | "addre
   return ld;
 }
 
+/** Always-on spacing so sections never run edge to edge even if a page skips the shared classes. The layout CSS loads after and can override. */
+const BASE_CSS =
+  "*,*::before,*::after{box-sizing:border-box}body{margin:0}img{max-width:100%;height:auto}" +
+  ".container{width:100%;max-width:1120px;margin-inline:auto;padding-inline:clamp(20px,4vw,32px)}" +
+  "main>section{padding:clamp(48px,7vw,96px) clamp(20px,4vw,32px)}main>section>.container{padding-inline:0}" +
+  ".btn{white-space:nowrap;display:inline-flex;align-items:center;min-height:44px}";
+
 export function assemblePage(a: { plan: SitePlan; layout: { css: string; header: string; footer: string }; page: SitePage; body: string; facts: SiteFacts; origin: string }): string {
   const fam = (n: string) => `family=${encodeURIComponent(n).replace(/%20/g, "+")}:wght@400;600;700`;
   const fonts = `https://fonts.googleapis.com/css2?${fam(a.plan.fonts.heading)}${a.plan.fonts.body !== a.plan.fonts.heading ? `&${fam(a.plan.fonts.body)}` : ""}&display=swap`;
@@ -40,6 +47,7 @@ export function assemblePage(a: { plan: SitePlan; layout: { css: string; header:
 <meta name="description" content="${esc(a.page.description)}">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="${esc(fonts)}">
+<style>${BASE_CSS}</style>
 <style>${a.layout.css.replace(/<\/style/gi, "")}</style>
 <script type="application/ld+json">${ld}</script>
 </head>
