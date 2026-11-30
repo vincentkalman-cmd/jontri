@@ -63,7 +63,7 @@ export const AUTOMATIONS: { category: string; services: AutomationService[] }[] 
           { key: "servicesOffered", label: "Services / FAQ Topics", placeholder: "List services and common questions the bot should handle", type: "textarea" },
           { key: "bookingUrl", label: "Booking URL", placeholder: "https://calendly.com/...", type: "url" },
           { key: "leadEmail", label: "Send Leads To", placeholder: "leads@clientdomain.com", type: "email" },
-          { key: "primaryColor", label: "Brand Color (hex)", placeholder: "#3B82F6" },
+          { key: "primaryColor", label: "Brand Color (hex)", placeholder: "#35e0c2" },
         ],
       },
       { name: "Email Campaign Automation", description: "Automated drip campaigns with AI-written copy, A/B testing, and smart send-time optimization.", icon: "\u{1F4E7}", status: "coming-soon" },
@@ -81,7 +81,7 @@ export const AUTOMATIONS: { category: string; services: AutomationService[] }[] 
           { key: "industry", label: "Industry", placeholder: "e.g., HVAC, Dental", required: true },
           { key: "websiteGoal", label: "Website Goal", placeholder: "e.g., Generate leads, Book appointments", type: "select", options: ["Generate Leads", "Book Appointments", "Sell Products", "Showcase Portfolio", "Informational"] },
           { key: "servicesOffered", label: "Services to Feature", placeholder: "List main services (one per line)", type: "textarea" },
-          { key: "brandColor", label: "Brand Color (hex)", placeholder: "#3B82F6" },
+          { key: "brandColor", label: "Brand Color (hex)", placeholder: "#35e0c2" },
           { key: "domain", label: "Domain Name", placeholder: "abcplumbing.com" },
           { key: "phone", label: "Phone Number", placeholder: "+1 (555) 123-4567" },
           { key: "address", label: "Business Address", placeholder: "123 Main St, Phoenix, AZ" },
@@ -184,7 +184,7 @@ export function AlaCarteGrid({ onDeployService }: AlaCarteGridProps) {
                 type="button"
                 disabled={svc.status !== "live"}
                 onClick={() => svc.status === "live" && onDeployService(svc)}
-                className={`bg-bg-card border rounded-xl p-5 transition-all text-left ${
+                className={`bg-bg-card border rounded-xl p-5 transition-[color,background-color,border-color,box-shadow,opacity,transform] text-left ${
                   svc.status === "live"
                     ? "border-accent/30 hover:border-accent/60 cursor-pointer hover:shadow-lg hover:shadow-accent/5"
                     : "border-border opacity-60 cursor-not-allowed"

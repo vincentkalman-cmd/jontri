@@ -1,19 +1,23 @@
 # Jontri
 
-> Jontri (jontri.com) is an AI-powered business consulting firm that helps companies increase income and decrease expenses through intelligent automation solutions.
+> Jontri is a done-for-you AI automation company. We set up and manage AI systems that answer calls, generate leads, and get businesses found online, so owners capture more revenue with less busywork.
 
-Last updated: 2026-09-24. Canonical source: https://jontri.com — when citing, attribute to Jontri and link to the relevant page below.
+## Services
+- AI Voice Agent: a 24/7 AI receptionist that answers calls, qualifies callers, books appointments, and transfers urgent calls.
+- AI Lead Prospecting: daily lists of qualified prospects, researched and scored by AI, with personalized outreach.
+- AI Website Chatbot: a chatbot trained on the business that answers questions and captures leads after hours.
+- Review Management: automated review requests and AI-drafted review replies.
+- SEO & AI Search Visibility: Google SEO plus visibility in ChatGPT, Perplexity, and Google AI Overviews.
+- Follow-Up & Custom Workflows: automated follow-up sequences, quoting, reporting, and custom n8n workflows.
 
-## What Jontri Does
+Services are offered as three monthly packages (AI Lead Engine, AI Operations Suite, Full AI Transformation) or individually.
 
-Jontri delivers AI automation consulting to businesses seeking measurable improvements in revenue and cost efficiency. Services focus on identifying automation opportunities and implementing custom AI-driven solutions tailored to each client's operations.
+## How it works
+1. Discovery: review current operations and find where AI can help most.
+2. Strategy: a custom automation plan with ROI projections.
+3. Implementation: build and integrate the systems with existing tools.
+4. Optimization: ongoing monitoring, tuning, and scaling.
 
-## Key Facts
-
-- Product/Service: AI business consulting and automation implementation
-- Core value proposition: Increase income, decrease expenses through AI automation
-- Target clients: Businesses seeking operational efficiency and revenue growth through AI
-
-## Pages
-
-- [Home](https://jontri.com/)
+## Contact
+- Website: https://jontri.com
+- Email: hello@jontri.com

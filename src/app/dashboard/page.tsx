@@ -2,8 +2,8 @@
 
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Navbar } from "@/components/Navbar";
-import { Footer } from "@/components/Footer";
+import { SiteNav } from "@/components/site/SiteNav";
+import { SiteFooter } from "@/components/site/SiteFooter";
 import { DashboardHeader, type DashboardView } from "./_components/DashboardHeader";
 import { StatsBar } from "./_components/StatsBar";
 import { TierSelector } from "./_components/tiers/TierSelector";
@@ -15,39 +15,27 @@ import NewClientModal from "./_components/clients/NewClientModal";
 import DeployModal from "./_components/deploy/DeployModal";
 import QuickDeployModal from "./_components/deploy/QuickDeployModal";
 import { OutreachDashboard } from "./_components/outreach/OutreachDashboard";
+import { LeadsPanel } from "./_components/leads/LeadsPanel";
+import { ReviewPanel } from "./_components/review/ReviewPanel";
 import type { Tier } from "@/lib/tiers";
 
-interface Onboarding {
-  services_requested: string[];
-  project_description: string;
-  current_tools: string;
-  monthly_budget: string;
-  timeline: string;
-  goals: string;
-  special_requirements: string;
-  submitted_at: string;
-}
-
-export interface Client {
-  name: string;
-  slug: string;
-  industry: string;
-  description: string;
-  contact: { name: string; email: string; phone: string; address?: string };
-  onboarding?: Onboarding;
-  services: Record<string, { status: string; updated_at: string }>;
-  created_at: string;
-  status: string;
-  tier_id?: string;
-  billing_type?: string;
-  monthly_rate?: number;
-}
+import type { DashboardClient as Client } from "@/lib/dashboard-client";
 
 export default function DashboardPage() {
   const router = useRouter();
   const [clients, setClients] = useState<Client[]>([]);
   const [loading, setLoading] = useState(true);
-  const [view, setView] = useState<DashboardView>("packages");
+  const [view, setView] = useState<DashboardView>("clients");
+  const [reviewCount, setReviewCount] = useState(0);
+
+  // Drafts waiting for review: count on the tab; ?view=review (from the "drafts ready" email) opens the tab.
+  useEffect(() => {
+    if (new URLSearchParams(window.location.search).get("view") === "review") setView("review");
+    fetch("/api/review")
+      .then((r) => (r.ok ? r.json() : { cards: [] }))
+      .then((d) => setReviewCount((d.cards || []).filter((c: { kind: string }) => c.kind === "review").length + (d.alerts || []).length))
+      .catch(() => {});
+  }, []);
 
   // Client state
   const [selectedClient, setSelectedClient] = useState<Client | null>(null);
@@ -76,7 +64,7 @@ export default function DashboardPage() {
 
   async function signOut() {
     await fetch("/api/auth", { method: "DELETE" });
-    router.push("/sign-in");
+    router.push("/sign-in?owner");
   }
 
   async function removeClient(slug: string) {
@@ -102,12 +90,13 @@ export default function DashboardPage() {
 
   return (
     <>
-      <Navbar />
-      <main className="min-h-screen bg-bg-primary pt-24 pb-16">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+      <SiteNav minimal />
+      <main className="min-h-screen bg-bg-primary pt-10 pb-16">
+        <div className="max-w-[1200px] mx-auto px-6">
           <DashboardHeader
             view={view}
             onViewChange={setView}
+            reviewCount={reviewCount}
             onQuickDeploy={() => setShowQuickDeploy(true)}
             onNewClient={() => setShowNewClient(true)}
             onSignOut={signOut}
@@ -137,7 +126,7 @@ export default function DashboardPage() {
               />
               <div className="flex gap-6">
                 <div
-                  className={`transition-all ${
+                  className={`transition-[color,background-color,border-color,box-shadow,opacity,transform] ${
                     selectedClient
                       ? "w-1/3 flex-shrink-0"
                       : "w-full"
@@ -157,6 +146,14 @@ export default function DashboardPage() {
                       client={selectedClient}
                       onClose={() => setSelectedClient(null)}
                       onRemove={removeClient}
+                      onUpdated={async (updated) => {
+                        if (updated) setSelectedClient(updated);
+                        const res = await fetch("/api/clients");
+                        const data = await res.json().catch(() => ({ clients: [] }));
+                        const list: Client[] = data.clients || [];
+                        setClients(list);
+                        if (!updated) setSelectedClient((cur) => (cur ? list.find((c) => c.slug === cur.slug) || null : null));
+                      }}
                     />
                   </div>
                 )}
@@ -166,6 +163,8 @@ export default function DashboardPage() {
 
           {/* Outreach View */}
           {view === "outreach" && <OutreachDashboard />}
+          {view === "leads" && <LeadsPanel />}
+          {view === "review" && <ReviewPanel onCountChange={setReviewCount} />}
 
           {/* Modals */}
           {deployService && (
@@ -199,7 +198,7 @@ export default function DashboardPage() {
           )}
         </div>
       </main>
-      <Footer />
+      <SiteFooter />
     </>
   );
 }

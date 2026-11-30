@@ -57,7 +57,7 @@ async function verifyJwt(token: string, secret: string): Promise<boolean> {
 export async function middleware(request: NextRequest) {
   const { pathname } = request.nextUrl;
 
-  const protectedPaths = ["/dashboard", "/api/clients"];
+  const protectedPaths = ["/dashboard", "/api/clients", "/api/voice-agent", "/api/ai-seo", "/api/outreach", "/api/leads", "/api/review"];
   const isProtected = protectedPaths.some((p) => pathname.startsWith(p));
 
   if (!isProtected) return NextResponse.next();
@@ -69,7 +69,7 @@ export async function middleware(request: NextRequest) {
     if (pathname.startsWith("/api/")) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
-    const signInUrl = new URL("/sign-in", request.url);
+    const signInUrl = new URL("/sign-in?owner", request.url);
     return NextResponse.redirect(signInUrl);
   }
 
@@ -77,5 +77,13 @@ export async function middleware(request: NextRequest) {
 }
 
 export const config = {
-  matcher: ["/dashboard/:path*", "/api/clients/:path*"],
+  matcher: [
+    "/dashboard/:path*",
+    "/api/clients/:path*",
+    "/api/voice-agent/:path*",
+    "/api/ai-seo/:path*",
+    "/api/outreach/:path*",
+    "/api/leads/:path*",
+    "/api/review/:path*",
+  ],
 };

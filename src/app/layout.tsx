@@ -1,69 +1,64 @@
 import type { Metadata } from "next";
-import { Inter } from "next/font/google";
+import localFont from "next/font/local";
 import "./globals.css";
+import "./home.css";
 
-const inter = Inter({
-  subsets: ["latin"],
-  variable: "--font-sans",
+// Self-hosted variable fonts (latin subset) so builds never depend on Google Fonts.
+const inter = localFont({
+  src: "./fonts/inter-latin.woff2",
+  variable: "--font-inter",
+  weight: "100 900",
+  display: "swap",
 });
 
+const display = localFont({
+  src: "./fonts/bricolagegrotesque-latin.woff2",
+  variable: "--font-bricolage",
+  weight: "200 800",
+  display: "swap",
+});
+
+const mono = localFont({
+  src: "./fonts/jetbrainsmono-latin.woff2",
+  variable: "--font-jetbrains",
+  weight: "100 800",
+  display: "swap",
+});
+
+const SITE_URL = "https://jontri.com";
+const TITLE = "Jontri | AI Voice Agents, Lead Generation & Automation";
+const DESCRIPTION =
+  "Jontri sets up and manages AI voice agents, lead prospecting, website chatbots, review management, and SEO for businesses, so you capture every lead and cut busywork.";
+
 export const metadata: Metadata = {
-  metadataBase: new URL("https://jontri.com"),
-  title: "Jontri | AI-Powered Business Consulting",
-  description:
-    "Jontri helps businesses increase income and decrease expenses through intelligent AI automation. Expert consulting and custom automation solutions that deliver measurable results.",
-  keywords: [
-    "AI consulting",
-    "business automation",
-    "AI automation",
-    "reduce expenses",
-    "increase revenue",
-  ],
-  alternates: {
-    canonical: "https://jontri.com",
+  metadataBase: new URL(SITE_URL),
+  title: {
+    default: TITLE,
+    template: "%s | Jontri",
   },
+  description: DESCRIPTION,
+  alternates: { canonical: "/" },
+  applicationName: "Jontri",
   openGraph: {
-    title: "Jontri | AI-Powered Business Consulting",
+    title: TITLE,
     description:
-      "Increase income. Decrease expenses. AI automation that delivers real results.",
-    url: "https://jontri.com",
+      "Done-for-you AI automation: 24/7 AI call answering, automated lead generation, chatbots, and SEO that gets you found on Google and in AI answers.",
+    url: SITE_URL,
     siteName: "Jontri",
     type: "website",
-    // TODO (manual): add og:image once a 1200x630 brand image is created and placed in public/
+    locale: "en_US",
   },
   twitter: {
     card: "summary_large_image",
-    title: "Jontri | AI-Powered Business Consulting",
+    title: TITLE,
     description:
-      "Increase income. Decrease expenses. AI automation that delivers real results.",
+      "Done-for-you AI automation: 24/7 AI call answering, automated lead generation, chatbots, and SEO.",
   },
-  robots: { index: true, follow: true },
-};
-
-const jsonLd = {
-  "@context": "https://schema.org",
-  "@graph": [
-    {
-      "@type": "Organization",
-      name: "Jontri",
-      url: "https://jontri.com",
-      description:
-        "AI-powered business consulting helping companies increase income and decrease expenses through intelligent automation solutions.",
-    },
-    {
-      "@type": "WebSite",
-      name: "Jontri",
-      url: "https://jontri.com",
-    },
-    {
-      "@type": "ProfessionalService",
-      name: "Jontri",
-      url: "https://jontri.com",
-      description:
-        "AI automation consulting services that help businesses increase revenue and reduce operational costs.",
-      serviceType: "AI Business Consulting",
-    },
-  ],
+  robots: {
+    index: true,
+    follow: true,
+    googleBot: { index: true, follow: true, "max-image-preview": "large" },
+  },
 };
 
 export default function RootLayout({
@@ -72,13 +67,7 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en" className={inter.variable}>
-      <head>
-        <script
-          type="application/ld+json"
-          dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
-        />
-      </head>
+    <html lang="en" className={`${inter.variable} ${display.variable} ${mono.variable}`}>
       <body className="font-sans antialiased">{children}</body>
     </html>
   );

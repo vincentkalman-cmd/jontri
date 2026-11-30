@@ -2,8 +2,8 @@ import { NextRequest, NextResponse } from "next/server";
 
 export async function GET(request: NextRequest) {
   const slug = request.nextUrl.searchParams.get("client");
-  const rawColor = request.nextUrl.searchParams.get("color") || "#3B82F6";
-  const color = /^#[0-9A-Fa-f]{3,8}$/.test(rawColor) ? rawColor : "#3B82F6";
+  const rawColor = request.nextUrl.searchParams.get("color") || "#35e0c2";
+  const color = /^#[0-9A-Fa-f]{3,8}$/.test(rawColor) ? rawColor : "#35e0c2";
   const host = request.nextUrl.origin;
 
   // If ?frame=1, serve the iframe inner HTML
@@ -84,7 +84,11 @@ var sendBtn = document.getElementById("sendBtn");
 function addMsg(role, text) {
   var div = document.createElement("div");
   div.className = "msg " + role;
-  div.innerHTML = text.replace(/(https?:\\/\\/[^\\s]+)/g, '<a href="$1" target="_blank">$1</a>');
+  var safe = String(text).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  safe = safe.replace(/\\*\\*([^*]+)\\*\\*/g, '<strong>$1</strong>');
+  safe = safe.replace(/(https?:\\/\\/[^\\s<]+[^\\s<.,;:!?)])/g, '<a href="$1" target="_blank" rel="noopener">$1</a>');
+  safe = safe.replace(/\\n/g, '<br>');
+  div.innerHTML = safe;
   msgs.appendChild(div);
   msgs.scrollTop = msgs.scrollHeight;
   return div;

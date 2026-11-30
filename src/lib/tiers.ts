@@ -56,6 +56,7 @@ export const TIERS: Tier[] = [
       { key: "ai-seo", label: "AI Platform SEO (ChatGPT, Perplexity, AI Overviews)", icon: "\u{1F916}" },
       { key: "n8n-workflows", label: "Custom Workflow Automation", icon: "\u2699\uFE0F" },
       { key: "ai-estimating", label: "AI-Powered Estimating & Quoting", icon: "\u{1F4B0}" },
+      { key: "website", label: "Website Design & Build", icon: "\u{1F310}" },
       { key: "strategy-calls", label: "Dedicated Strategy Calls", icon: "\u{1F91D}" },
     ],
   },

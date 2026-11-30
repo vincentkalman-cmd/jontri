@@ -3,6 +3,20 @@
 import { useState } from "react";
 import type { Tier } from "@/lib/tiers";
 import { getTierServices, getTierServiceObjects } from "@/lib/tiers";
+import { ProvisionResults, rowFromResponse, type ProvisionRow } from "../deploy/ProvisionResults";
+import { portalUrl } from "@/lib/lifecycle";
+
+/** The client's private portal link (/p/<token>), looked up after deploy. Empty if unavailable. */
+async function fetchPortalLink(slug: string): Promise<string> {
+  try {
+    const res = await fetch(`/api/clients/${encodeURIComponent(slug)}`);
+    const data = await res.json();
+    const token = data?.client?.portal_token;
+    return typeof token === "string" && token ? portalUrl(window.location.origin, token) : "";
+  } catch {
+    return "";
+  }
+}
 
 interface TierDeployModalProps {
   tier: Tier;
@@ -20,9 +34,10 @@ export function TierDeployModal({ tier, onClose, onDeployed }: TierDeployModalPr
   const [result, setResult] = useState<{
     success: boolean;
     message: string;
-    slug?: string;
+    portalLink?: string;
     deployed: string[];
     failed: string[];
+    rows: ProvisionRow[];
   } | null>(null);
 
   const allServices = getTierServiceObjects(tier.id);
@@ -65,6 +80,7 @@ export function TierDeployModal({ tier, onClose, onDeployed }: TierDeployModalPr
       setStep(2);
       const deployed: string[] = [];
       const failed: string[] = [];
+      const rows: ProvisionRow[] = [];
 
       const baseConfig = {
         businessName,
@@ -88,11 +104,11 @@ export function TierDeployModal({ tier, onClose, onDeployed }: TierDeployModalPr
           serviceConfig.transferNumber = form.transferNumber || "";
         }
         if (key === "chatbot") {
-          serviceConfig.primaryColor = form.brandColor || "#3B82F6";
+          serviceConfig.primaryColor = form.brandColor || "#35e0c2";
           serviceConfig.leadEmail = form.contactEmail || "";
         }
         if (key === "website") {
-          serviceConfig.brandColor = form.brandColor || "#3B82F6";
+          serviceConfig.brandColor = form.brandColor || "#35e0c2";
           serviceConfig.domain = form.domain || "";
         }
         if (key === "seo-audit") {
@@ -117,22 +133,20 @@ export function TierDeployModal({ tier, onClose, onDeployed }: TierDeployModalPr
               monthlyRate: tier.monthlyRateCents,
             }),
           });
-          if (res.ok) {
-            const svc = allServices.find((s) => s.key === key);
-            deployed.push(svc?.label || key);
-          } else {
-            failed.push(key);
-          }
+          const svc = allServices.find((s) => s.key === key);
+          const row = await rowFromResponse(res, key, svc?.label || key);
+          rows.push(row);
+          if (row.status === "error") failed.push(row.label);
+          else deployed.push(row.label);
         } catch {
-          failed.push(key);
+          const svc = allServices.find((s) => s.key === key);
+          rows.push({ service: key, label: svc?.label || key, status: "error", detail: "Network error" });
+          failed.push(svc?.label || key);
         }
       }
 
       setStep(3);
-      const portalUrl =
-        typeof window !== "undefined"
-          ? `${window.location.origin}/client/${slug}`
-          : `/client/${slug}`;
+      const portalLink = deployed.length > 0 ? await fetchPortalLink(slug) : "";
 
       setResult({
         success: deployed.length > 0,
@@ -146,9 +160,10 @@ export function TierDeployModal({ tier, onClose, onDeployed }: TierDeployModalPr
                 failed.length > 0 ? ` Failed: ${failed.join(", ")}.` : ""
               }`
             : "No services were deployed. Please check the required fields.",
-        slug,
+        portalLink,
         deployed,
         failed,
+        rows,
       });
       onDeployed();
     } catch {
@@ -157,6 +172,7 @@ export function TierDeployModal({ tier, onClose, onDeployed }: TierDeployModalPr
         message: "Network error. Please try again.",
         deployed: [],
         failed: [],
+        rows: [],
       });
     } finally {
       setDeploying(false);
@@ -171,7 +187,7 @@ export function TierDeployModal({ tier, onClose, onDeployed }: TierDeployModalPr
           <div className="flex items-start justify-between">
             <div>
               <div className="flex items-center gap-3">
-                <span className="bg-gradient-to-r from-accent to-purple-500 bg-clip-text text-transparent text-lg font-bold">
+                <span className="bg-gradient-to-r from-accent to-accent-light bg-clip-text text-transparent text-lg font-bold">
                   {tier.name}
                 </span>
                 <span className="text-text-muted text-sm">
@@ -217,41 +233,23 @@ export function TierDeployModal({ tier, onClose, onDeployed }: TierDeployModalPr
               </p>
             </div>
 
-            {/* Services deployed list */}
-            {result.deployed.length > 0 && (
-              <div className="mt-4 space-y-2">
-                {result.deployed.map((svc) => (
-                  <div
-                    key={svc}
-                    className="flex items-center gap-2 text-xs text-success"
-                  >
-                    <span>\u2713</span>
-                    <span>{svc}</span>
-                  </div>
-                ))}
-              </div>
-            )}
+            <ProvisionResults rows={result.rows} />
 
             {/* Portal link */}
-            {result.success && result.slug && (
+            {result.success && result.portalLink && (
               <div className="mt-4 bg-bg-primary border border-border rounded-xl p-4">
                 <p className="text-sm font-semibold text-text-primary mb-2">
                   Client Portal Link
                 </p>
                 <div className="flex items-center gap-2">
                   <code className="flex-1 bg-black/80 text-accent text-xs p-3 rounded-lg font-mono break-all select-all">
-                    {typeof window !== "undefined"
-                      ? window.location.origin
-                      : ""}
-                    /client/{result.slug}
+                    {result.portalLink}
                   </code>
                   <button
                     onClick={() =>
-                      navigator.clipboard.writeText(
-                        `${window.location.origin}/client/${result.slug}`
-                      )
+                      navigator.clipboard.writeText(result.portalLink || "")
                     }
-                    className="px-3 py-2 text-xs bg-accent text-white rounded-lg hover:bg-accent-dark transition-colors font-medium flex-shrink-0"
+                    className="px-3 py-2 text-xs bg-accent text-accent-ink rounded-lg hover:bg-accent-dark transition-colors font-medium flex-shrink-0"
                   >
                     Copy
                   </button>
@@ -468,7 +466,7 @@ export function TierDeployModal({ tier, onClose, onDeployed }: TierDeployModalPr
                         }))
                       }
                       className={inputClasses}
-                      placeholder="#3B82F6"
+                      placeholder="#35e0c2"
                     />
                   </div>
                   <div>
@@ -515,7 +513,7 @@ export function TierDeployModal({ tier, onClose, onDeployed }: TierDeployModalPr
               <button
                 type="submit"
                 disabled={deploying}
-                className="px-6 py-2.5 bg-gradient-to-r from-accent to-purple-500 text-white rounded-lg text-sm font-semibold hover:from-accent-dark hover:to-purple-600 transition-all disabled:opacity-50 shadow-lg shadow-accent/20"
+                className="px-6 py-2.5 bg-gradient-to-r from-accent to-accent-light text-accent-ink rounded-lg text-sm font-semibold hover:from-accent-dark hover:to-accent transition-[color,background-color,border-color,box-shadow,opacity,transform] disabled:opacity-50 shadow-lg shadow-accent/20"
               >
                 {deploying
                   ? "Deploying..."

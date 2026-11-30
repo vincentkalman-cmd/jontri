@@ -1,6 +1,20 @@
 "use client";
 
 import { useState } from "react";
+import { ProvisionResults, rowFromResponse, type ProvisionRow } from "./ProvisionResults";
+import { portalUrl } from "@/lib/lifecycle";
+
+/** The client's private portal link (/p/<token>), looked up after deploy. Empty if unavailable. */
+async function fetchPortalLink(slug: string): Promise<string> {
+  try {
+    const res = await fetch(`/api/clients/${encodeURIComponent(slug)}`);
+    const data = await res.json();
+    const token = data?.client?.portal_token;
+    return typeof token === "string" && token ? portalUrl(window.location.origin, token) : "";
+  } catch {
+    return "";
+  }
+}
 
 interface QuickDeployModalProps {
   onClose: () => void;
@@ -15,7 +29,7 @@ export default function QuickDeployModal({ onClose, onDeployed }: QuickDeployMod
   const [services, setServices] = useState({ voiceAgent: true, chatbot: true, website: true });
   const [deploying, setDeploying] = useState(false);
   const [step, setStep] = useState(0); // 0=form, 1=scraping, 2=deploying, 3=done
-  const [result, setResult] = useState<{ success: boolean; message: string; slug?: string } | null>(
+  const [result, setResult] = useState<{ success: boolean; message: string; portalLink?: string; rows: ProvisionRow[] } | null>(
     null
   );
 
@@ -55,6 +69,12 @@ export default function QuickDeployModal({ onClose, onDeployed }: QuickDeployMod
       setStep(2);
       const deployed: string[] = [];
       const failed: string[] = [];
+      const rows: ProvisionRow[] = [];
+      const record = (row: ProvisionRow) => {
+        rows.push(row);
+        if (row.status === "error") failed.push(row.label);
+        else deployed.push(row.label);
+      };
 
       const baseConfig = {
         businessName,
@@ -69,6 +89,9 @@ export default function QuickDeployModal({ onClose, onDeployed }: QuickDeployMod
       };
 
       // Voice Agent
+      if (services.voiceAgent && !form.vapiApiKey) {
+        record({ service: "voice-agent", label: "AI Voice Agent", status: "needs_setup", detail: "Skipped: add the client's Vapi API key to create the voice assistant." });
+      }
       if (services.voiceAgent && form.vapiApiKey) {
         const res = await fetch("/api/clients", {
           method: "POST",
@@ -87,8 +110,7 @@ export default function QuickDeployModal({ onClose, onDeployed }: QuickDeployMod
             },
           }),
         });
-        if (res.ok) deployed.push("AI Voice Agent");
-        else failed.push("AI Voice Agent");
+        record(await rowFromResponse(res, "voice-agent", "AI Voice Agent"));
       }
 
       // Chatbot
@@ -105,13 +127,12 @@ export default function QuickDeployModal({ onClose, onDeployed }: QuickDeployMod
             service: "chatbot",
             serviceConfig: {
               ...baseConfig,
-              primaryColor: form.brandColor || "#3B82F6",
+              primaryColor: form.brandColor || "#35e0c2",
               leadEmail: form.contactEmail || "",
             },
           }),
         });
-        if (res.ok) deployed.push("AI Chatbot");
-        else failed.push("AI Chatbot");
+        record(await rowFromResponse(res, "chatbot", "AI Chatbot"));
       }
 
       // Website
@@ -128,28 +149,27 @@ export default function QuickDeployModal({ onClose, onDeployed }: QuickDeployMod
             service: "website",
             serviceConfig: {
               ...baseConfig,
-              brandColor: form.brandColor || "#3B82F6",
+              brandColor: form.brandColor || "#35e0c2",
               domain: form.domain || "",
             },
           }),
         });
-        if (res.ok) deployed.push("Website");
-        else failed.push("Website");
+        record(await rowFromResponse(res, "website", "Website"));
       }
 
       setStep(3);
-      const portalUrl = `${window.location.origin}/client/${slug}`;
+      const portalLink = deployed.length > 0 ? await fetchPortalLink(slug) : "";
       const msg =
         deployed.length > 0
           ? `Deployed ${deployed.join(", ")} for "${businessName}".${
               pagesScraped > 0 ? ` Scraped ${pagesScraped} pages for context.` : ""
-            }${failed.length > 0 ? ` Failed: ${failed.join(", ")}.` : ""}\n\nClient portal link (shareable):\n${portalUrl}`
+            }${failed.length > 0 ? ` Failed: ${failed.join(", ")}.` : ""}`
           : "No services were deployed. Please select at least one service and fill in the required fields.";
 
-      setResult({ success: deployed.length > 0, message: msg, slug });
+      setResult({ success: deployed.length > 0, message: msg, portalLink, rows });
       onDeployed();
     } catch {
-      setResult({ success: false, message: "Network error. Please try again." });
+      setResult({ success: false, message: "Network error. Please try again.", rows: [] });
     } finally {
       setDeploying(false);
     }
@@ -163,7 +183,7 @@ export default function QuickDeployModal({ onClose, onDeployed }: QuickDeployMod
           <div className="flex items-start justify-between">
             <div>
               <h2 className="text-lg font-bold text-text-primary flex items-center gap-2">
-                <span className="bg-gradient-to-r from-purple-500 to-accent bg-clip-text text-transparent">
+                <span className="bg-gradient-to-r from-accent to-accent-light bg-clip-text text-transparent">
                   Quick Deploy
                 </span>
               </h2>
@@ -202,12 +222,14 @@ export default function QuickDeployModal({ onClose, onDeployed }: QuickDeployMod
                 {result.success ? "Services Deployed!" : "Deployment Failed"}
               </p>
               <p className="text-text-muted text-xs leading-relaxed whitespace-pre-line">
-                {result.message.split("\n\nClient portal")[0]}
+                {result.message}
               </p>
             </div>
 
+            <ProvisionResults rows={result.rows} />
+
             {/* Shareable Client Link */}
-            {result.success && result.slug && (
+            {result.success && result.portalLink && (
               <div className="mt-4 bg-bg-primary border border-border rounded-xl p-4">
                 <p className="text-sm font-semibold text-text-primary mb-2">
                   Shareable Client Link
@@ -217,15 +239,13 @@ export default function QuickDeployModal({ onClose, onDeployed }: QuickDeployMod
                 </p>
                 <div className="flex items-center gap-2">
                   <code className="flex-1 bg-black/80 text-accent text-xs p-3 rounded-lg font-mono break-all select-all">
-                    {typeof window !== "undefined" && window.location.origin}/client/{result.slug}
+                    {result.portalLink}
                   </code>
                   <button
                     onClick={() =>
-                      navigator.clipboard.writeText(
-                        `${window.location.origin}/client/${result.slug}`
-                      )
+                      navigator.clipboard.writeText(result.portalLink || "")
                     }
-                    className="px-3 py-2 text-xs bg-accent text-white rounded-lg hover:bg-accent-dark transition-colors font-medium flex-shrink-0"
+                    className="px-3 py-2 text-xs bg-accent text-accent-ink rounded-lg hover:bg-accent-dark transition-colors font-medium flex-shrink-0"
                   >
                     Copy
                   </button>
@@ -237,7 +257,7 @@ export default function QuickDeployModal({ onClose, onDeployed }: QuickDeployMod
               {result.success && (
                 <button
                   onClick={onClose}
-                  className="px-5 py-2.5 bg-accent text-white rounded-lg text-sm font-semibold hover:bg-accent-dark transition-colors"
+                  className="px-5 py-2.5 bg-accent text-accent-ink rounded-lg text-sm font-semibold hover:bg-accent-dark transition-colors"
                 >
                   View in Clients
                 </button>
@@ -270,7 +290,7 @@ export default function QuickDeployModal({ onClose, onDeployed }: QuickDeployMod
                     key={svc.key}
                     type="button"
                     onClick={() => setServices((p) => ({ ...p, [svc.key]: !p[svc.key] }))}
-                    className={`flex-1 flex items-center gap-2 p-3 rounded-xl border text-left text-sm transition-all ${
+                    className={`flex-1 flex items-center gap-2 p-3 rounded-xl border text-left text-sm transition-[color,background-color,border-color,box-shadow,opacity,transform] ${
                       services[svc.key]
                         ? "border-accent bg-accent/10 text-text-primary"
                         : "border-border bg-bg-primary/30 text-text-muted opacity-60"
@@ -418,7 +438,7 @@ export default function QuickDeployModal({ onClose, onDeployed }: QuickDeployMod
                       value={form.brandColor || ""}
                       onChange={(e) => setForm((p) => ({ ...p, brandColor: e.target.value }))}
                       className={inputClasses}
-                      placeholder="#3B82F6"
+                      placeholder="#35e0c2"
                     />
                   </div>
                   <div>
@@ -469,7 +489,7 @@ export default function QuickDeployModal({ onClose, onDeployed }: QuickDeployMod
               <button
                 type="submit"
                 disabled={deploying}
-                className="px-6 py-2.5 bg-gradient-to-r from-purple-500 to-accent text-white rounded-lg text-sm font-semibold hover:from-purple-600 hover:to-accent-dark transition-all disabled:opacity-50 shadow-lg shadow-accent/20"
+                className="px-6 py-2.5 bg-gradient-to-r from-accent to-accent-light text-accent-ink rounded-lg text-sm font-semibold hover:from-accent-dark hover:to-accent transition-[color,background-color,border-color,box-shadow,opacity,transform] disabled:opacity-50 shadow-lg shadow-accent/20"
               >
                 {deploying ? "Deploying..." : "Deploy All"}
               </button>
