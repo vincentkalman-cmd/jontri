@@ -1,0 +1,43 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { sanitizeSiteFragment, localBusinessJsonLd, assemblePage } from "./site-html.ts";
+
+test("sanitize removes scripts, frames, handlers and dangerous URLs; forces inert forms", () => {
+  const dirty = `<main><script>alert(1)</script><SCRIPT src=x></SCRIPT><iframe src="https://evil"></iframe><object data=x></object><embed src=x>
+<img src="https://ok.com/a.jpg" onerror="alert(1)" alt="a"><a href="javascript:alert(1)">x</a><a href=" JaVaScRiPt:alert(1)">y</a>
+<img src="data:text/html,<script>">
+<img src="data:image/png;base64,AAAA" alt="ok"><base href="https://evil"><meta http-equiv="refresh" content="0;url=https://evil">
+<form action="https://evil/collect" method="post"><input name="n"></form><a href="tel:+13035550100">call</a><div onclick='x()'>d</div></main>`;
+  const s = sanitizeSiteFragment(dirty);
+  assert.doesNotMatch(s, /<script|<iframe|<object|<embed|<base|http-equiv|onerror|onclick|javascript:|data:text/i);
+  assert.match(s, /data:image\/png;base64,AAAA/);
+  assert.match(s, /<form action="#"/);
+  assert.match(s, /href="tel:\+13035550100"/);
+  assert.match(s, /src="https:\/\/ok\.com\/a\.jpg"/);
+});
+
+test("JSON-LD contains only known facts", () => {
+  const ld = localBusinessJsonLd({ name: "Acme", phone: "", address: "", site: "", hours: "", area: "Denver", industry: "Plumbing" });
+  assert.deepEqual(ld, { "@context": "https://schema.org", "@type": "LocalBusiness", name: "Acme", areaServed: "Denver" });
+  const full = localBusinessJsonLd({ name: "Acme", phone: "(303) 555-0100", address: "1 Main St, Denver, CO 80202", site: "acme.com", hours: "Mon-Fri 8-6", area: "", industry: "" });
+  assert.equal(full.telephone, "(303) 555-0100");
+  assert.equal(full.url, "https://acme.com");
+  assert.equal(full.address, "1 Main St, Denver, CO 80202");
+  assert.equal(full.openingHours, "Mon-Fri 8-6");
+});
+
+test("assembled page: SEO head, layout, our chatbot script only, escaped title", () => {
+  const plan = { brand: { primary: "#0f5e57", accent: "#f2a541", ink: "#16171b", bg: "#fbfaf7" }, fonts: { heading: "Fraunces", body: "Inter" }, tagline: "t", pages: [] };
+  const page = { path: "/", kind: "home" as const, name: "Home", title: "Acme <Plumbing>", description: 'Fast "drains"' };
+  const facts = { slug: "acme", name: "Acme", industry: "", site: "", phone: "", address: "", hours: "", area: "", bookingUrl: "", servicesOffered: "", images: [], pagesText: [] };
+  const html = assemblePage({ plan, layout: { css: "body{}", header: "<header>H</header>", footer: "<footer>F</footer>" }, page, body: "<main><h1>Hi</h1><script>bad()</script></main>", facts, origin: "https://jontri.com" });
+  assert.match(html, /^<!doctype html>/i);
+  assert.match(html, /<title>Acme &lt;Plumbing&gt;<\/title>/);
+  assert.match(html, /<meta name="description" content="Fast &quot;drains&quot;">/);
+  assert.match(html, /fonts\.googleapis\.com\/css2\?family=Fraunces[^"]*family=Inter/);
+  assert.match(html, /<header>H<\/header>[\s\S]*<main><h1>Hi<\/h1>[\s\S]*<footer>F<\/footer>/);
+  assert.doesNotMatch(html, /bad\(\)/);
+  assert.match(html, /<script src="https:\/\/jontri\.com\/api\/chatbot\?client=acme&amp;color=%230f5e57"><\/script>/);
+  assert.match(html, /application\/ld\+json/);
+  assert.equal((html.match(/<script/g) || []).length, 2);
+});
