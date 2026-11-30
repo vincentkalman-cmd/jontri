@@ -27,6 +27,9 @@ export default async function PortalPage({ params, searchParams }: { params: Pro
   if (!client) notFound();
   const { data: cfgRow } = await supabase.from("client_configs").select("config").eq("slug", client.slug).maybeSingle();
   const config = (cfgRow?.config || {}) as Record<string, unknown>;
+  // Website preview and review state come from the sites table.
+  const { data: siteRow } = await supabase.from("sites").select("preview_token, status").eq("slug", client.slug).maybeSingle();
+  if (siteRow) config.website = { ...((config.website as Record<string, unknown>) || {}), previewUrl: `/site-preview/${siteRow.preview_token}`, siteStatus: siteRow.status };
   const origin = process.env.NEXT_PUBLIC_SITE_URL || "https://jontri.com";
   // Show "Sign out" when the visitor is signed in as this business's contact.
   const sessionEmail = await currentSessionEmail((await cookies()).get(SESSION_COOKIE)?.value);

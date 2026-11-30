@@ -9,6 +9,8 @@ export interface PortalServiceView {
   /** False while the owner hasn't approved it: the client sees only that it's in progress. */
   visible: boolean;
   phoneChoice?: "keep" | "new";
+  previewUrl?: string;
+  siteStatus?: string;
   detail?: string;
   businessPhone?: string;
   businessHours?: string;
@@ -44,7 +46,9 @@ export function buildServiceViews(
   for (const [key, svc] of Object.entries(services || {})) {
     const visible = isVisibleToClient(svc as Svc);
     if (!visible && !opts.includeDrafts) {
-      views[key] = { status: "pending", visible: false };
+      // A website the client sent back for changes: tell them it's being worked on (nothing else).
+      const changing = key === "website" && (svc as Svc).review === "changes";
+      views[key] = changing ? { status: "pending", visible: false, siteStatus: "changes" } : { status: "pending", visible: false };
       continue;
     }
     const cfg = obj(config[key]);
@@ -59,6 +63,10 @@ export function buildServiceViews(
       // Same 30-minute window as isNumberActivating in lifecycle.ts (kept import-free for the test runner).
       const bought = typeof cfg.phoneNumberBoughtAt === "string" ? Date.parse(cfg.phoneNumberBoughtAt) : NaN;
       if (v.phoneNumber && Number.isFinite(bought) && now - bought >= 0 && now - bought < 30 * 60_000) v.numberActivating = true;
+    }
+    if (key === "website") {
+      v.previewUrl = str(cfg.previewUrl, 120);
+      v.siteStatus = str(cfg.siteStatus, 30);
     }
     if (key === "chatbot") {
       const color = typeof cfg.primaryColor === "string" && /^#[0-9a-fA-F]{3,8}$/.test(cfg.primaryColor) ? cfg.primaryColor : "#35e0c2";

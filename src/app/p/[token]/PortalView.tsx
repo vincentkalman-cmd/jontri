@@ -15,6 +15,7 @@ import { ForwardingHelp } from "./ForwardingHelp";
 import { BillingCard, type BillingCardProps } from "./BillingCard";
 import { PhoneChoice } from "./PhoneChoice";
 import { AddWebsite } from "./AddWebsite";
+import { WebsiteReview } from "./WebsiteReview";
 import { SignOutButton } from "@/app/portal/SignOutButton";
 import { ScheduleEditor } from "@/components/ScheduleEditor";
 import type { VoiceSchedule } from "@/lib/voice-schedule";
@@ -333,6 +334,10 @@ export function PortalView(p: Props) {
                         </div>
                       )}
 
+                      {key === "website" && svc.visible && svc.previewUrl && <WebsiteReview token={p.token} previewUrl={svc.previewUrl} siteStatus={svc.siteStatus || ""} />}
+                      {key === "website" && !svc.visible && svc.siteStatus === "changes" && (
+                        <p className="mt-3 text-sm text-text-secondary" role="status">We&apos;re making your changes. We&apos;ll email you when the new version is ready.</p>
+                      )}
                       {key === "chatbot" && svc.embedCode && (
                         <div className="mt-4 bg-bg-primary/50 border border-border rounded-lg p-4">
                           <p className="text-xs text-text-muted mb-2 font-medium">Embed code</p>

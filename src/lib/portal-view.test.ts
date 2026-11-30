@@ -105,3 +105,14 @@ test("owner preview can include drafts; phone choice is passed through", () => {
   assert.equal(v["voice-agent"].businessPhone, "303");
   assert.equal(v["voice-agent"].phoneChoice, "keep");
 });
+
+test("website: preview link only once approved; client sees 'making your changes' while it rebuilds", () => {
+  const cfg = { website: { previewUrl: "/site-preview/abc", siteStatus: "client_review" } };
+  const ok = buildServiceViews({ website: { status: "active", review: "approved" } as never }, cfg, "acme", "https://jontri.com");
+  assert.equal(ok.website.previewUrl, "/site-preview/abc");
+  assert.equal(ok.website.siteStatus, "client_review");
+  const draft = buildServiceViews({ website: { status: "active", review: "draft" } as never }, cfg, "acme", "https://jontri.com");
+  assert.deepEqual(draft.website, { status: "pending", visible: false });
+  const changing = buildServiceViews({ website: { status: "pending", review: "changes" } as never }, { website: { previewUrl: "/site-preview/abc", siteStatus: "changes" } }, "acme", "https://jontri.com");
+  assert.deepEqual(changing.website, { status: "pending", visible: false, siteStatus: "changes" });
+});
