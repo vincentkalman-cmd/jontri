@@ -30,8 +30,12 @@ export function localBusinessJsonLd(f: Pick<SiteFacts, "name" | "phone" | "addre
 const BASE_CSS =
   "*,*::before,*::after{box-sizing:border-box}body{margin:0}img{max-width:100%;height:auto}" +
   ".container{width:100%;max-width:1120px;margin-inline:auto;padding-inline:clamp(20px,4vw,32px)}" +
-  "main>section{padding:clamp(48px,7vw,96px) clamp(20px,4vw,32px)}main>section>.container{padding-inline:0}" +
-  ".btn{white-space:nowrap;display:inline-flex;align-items:center;min-height:44px}";
+  "main>section{padding-block:clamp(48px,7vw,96px)}" +
+  ".btn{white-space:nowrap;display:inline-flex;align-items:center;min-height:44px}" +
+  "input,textarea,select{width:100%;min-height:44px;padding:10px 12px;font:inherit;border:1px solid #c9c9c9;border-radius:10px;background:#fff;color:inherit}textarea{min-height:120px}label{display:block;margin:14px 0 6px;font-weight:600}";
+
+/** Loaded after the layout CSS: the few rules a page can't do without, whatever the layout says. */
+const GUARD_CSS = "/*guard*/.container{padding-inline:clamp(20px,5vw,32px)!important;box-sizing:border-box}header nav a{white-space:nowrap}";
 
 export function assemblePage(a: { plan: SitePlan; layout: { css: string; header: string; footer: string }; page: SitePage; body: string; facts: SiteFacts; origin: string }): string {
   const fam = (n: string) => `family=${encodeURIComponent(n).replace(/%20/g, "+")}:wght@400;600;700`;
@@ -49,6 +53,7 @@ export function assemblePage(a: { plan: SitePlan; layout: { css: string; header:
 <link rel="stylesheet" href="${esc(fonts)}">
 <style>${BASE_CSS}</style>
 <style>${a.layout.css.replace(/<\/style/gi, "")}</style>
+<style>${GUARD_CSS}</style>
 <script type="application/ld+json">${ld}</script>
 </head>
 <body>

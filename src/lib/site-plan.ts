@@ -52,7 +52,7 @@ ${f.pagesText.map((p) => `--- ${p.url}\n${p.text}`).join("\n\n")}
 }
 
 /** The class names the layout's CSS defines and every page uses, so pages line up with the shared design. */
-export const SITE_CLASSES = ".container (centered column, max-width ~1120px, side padding), .section (vertical spacing), .section-dark (dark brand background with light text AND light, underlined links), .hero, .lead (larger intro text), .cards (responsive grid: 1 column on phones, 2-3 on desktop), .card (elevated surface with padding, radius, tinted shadow), .btn, .btn-primary, .btn-secondary (buttons never wrap: white-space:nowrap; min height 44px), .eyebrow (small label above headings)";
+export const SITE_CLASSES = ".container (centered column, max-width ~1120px, side padding), .section (vertical spacing), .section-dark (dark brand background with light text AND light, underlined links), .hero, .lead (larger intro text), .cards (responsive grid: 1 column on phones, 2-3 on desktop), .card (elevated surface with padding, radius, tinted shadow), .btn, .btn-primary, .btn-secondary (buttons never wrap: white-space:nowrap; min height 44px), .eyebrow (small label above headings), .form (stacked labels with full-width inputs and textarea, at least 44px tall, visible focus)";
 
 const instr = (s: string) => (s.trim() ? `\n\nInstructions (always follow):\n${s.trim()}` : "");
 
@@ -107,7 +107,7 @@ Output exactly three tagged blocks and nothing else:
 <header>…a <header> element: business name as text logo linking to "/", nav links to every page path, a "Call" button (tel:) if a phone is known…</header>
 <footer>…a <footer> element: name, phone, address, hours and area served only when known, nav links…</footer>
 No <script>. Use classes only (no inline event handlers).
-The CSS MUST define these classes, which every page will use: ${SITE_CLASSES}. Header and footer content sits inside .container.`;
+The CSS MUST define these classes, which every page will use: ${SITE_CLASSES}. Header and footer content sits inside .container. The header nav must stay on one line on desktop (tighten spacing; never wrap); under 900px wide the nav becomes a single horizontally scrolling row (overflow-x:auto; white-space:nowrap), never stacked rows.`;
   const user = `Plan:\n${JSON.stringify(plan)}\n\n${factsBlock({ ...f, pagesText: [] })}${instr(instructions)}`;
   return { system, user };
 }

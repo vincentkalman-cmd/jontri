@@ -87,3 +87,13 @@ test("layout and page prompts share one class vocabulary", async () => {
     assert.ok(buildPagePrompt(plan, plan.pages[0], f, "").system.includes(cls), `page prompt uses ${cls}`);
   }
 });
+
+test("layout prompt keeps the nav on one line and defines form styles", async () => {
+  const { buildLayoutPrompt, SITE_CLASSES } = await import("./site-plan.ts");
+  const plan = { brand: { primary: "#0f5e57", accent: "#f2a541", ink: "#16171b", bg: "#fbfaf7" }, fonts: { heading: "Inter", body: "Inter" }, tagline: "t", pages: [] };
+  const f = { slug: "a", name: "A", industry: "", site: "", phone: "", address: "", hours: "", area: "", bookingUrl: "", servicesOffered: "", images: [], pagesText: [] };
+  const sys = buildLayoutPrompt(plan, f, "").system;
+  assert.match(sys, /one line/i);
+  assert.match(sys, /scroll/i);
+  assert.ok(SITE_CLASSES.includes(".form"));
+});

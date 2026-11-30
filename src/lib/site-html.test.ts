@@ -50,3 +50,14 @@ test("assembled page always has base spacing so sections never run edge to edge"
   assert.match(html, /main>section\{[^}]*padding/);
   assert.ok(html.indexOf("main>section{") < html.indexOf("body{}"), "base CSS comes first so the layout can override it");
 });
+
+test("guard CSS after the layout keeps side padding and usable form fields", () => {
+  const plan = { brand: { primary: "#0f5e57", accent: "#f2a541", ink: "#16171b", bg: "#fbfaf7" }, fonts: { heading: "Inter", body: "Inter" }, tagline: "t", pages: [] };
+  const facts = { slug: "a", name: "A", industry: "", site: "", phone: "", address: "", hours: "", area: "", bookingUrl: "", servicesOffered: "", images: [], pagesText: [] };
+  const html = assemblePage({ plan, layout: { css: ".container{padding:0}", header: "<header></header>", footer: "<footer></footer>" }, page: { path: "/contact", kind: "contact", name: "Contact", title: "t", description: "d" }, body: "<main></main>", facts, origin: "https://jontri.com" });
+  const layoutAt = html.indexOf(".container{padding:0}");
+  const guardAt = html.indexOf("/*guard*/");
+  assert.ok(guardAt > layoutAt, "guard comes after the layout CSS");
+  assert.match(html.slice(guardAt), /\.container\{[^}]*padding-inline:[^}]*!important/);
+  assert.match(html, /input,textarea,select\{[^}]*width:100%[^}]*min-height:44px/);
+});
