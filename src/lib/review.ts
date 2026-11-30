@@ -1,12 +1,12 @@
 /** Owner review gate for auto-built services. Pure — no imports. */
 
-export const REVIEW_SERVICES = ["chatbot", "voice-agent", "seo-audit", "ai-seo"] as const;
+export const REVIEW_SERVICES = ["chatbot", "voice-agent", "seo-audit", "ai-seo", "website"] as const;
 export type ReviewState = "draft" | "approved" | "changes";
 export type Svc = { status?: string; detail?: string; review?: string; built_at?: string; reviewed_at?: string; updated_at?: string };
 
 const isReviewService = (k: string) => (REVIEW_SERVICES as readonly string[]).includes(k);
 const EARLY_STAGES = ["signed_up", "kickoff", "proposal"];
-const LABELS: Record<string, string> = { chatbot: "AI Chatbot", "voice-agent": "AI receptionist", "seo-audit": "SEO audit", "ai-seo": "AI search report" };
+const LABELS: Record<string, string> = { chatbot: "AI Chatbot", "voice-agent": "AI receptionist", "seo-audit": "SEO audit", "ai-seo": "AI search report", website: "Website" };
 
 export function serviceLabel(key: string): string {
   return LABELS[key] || key.replace(/-/g, " ");
@@ -45,7 +45,7 @@ export function draftCards(clients: { slug: string; name: string; services: Reco
       if (!isReviewService(key)) continue;
       const state = reviewState(svc);
       if (state === "approved") continue;
-      const kind: DraftCard["kind"] = state === "changes" ? "rebuilding" : svc.status === "needs_setup" ? "waiting" : svc.status === "error" ? "failed" : "review";
+      const kind: DraftCard["kind"] = state === "changes" || svc.status === "pending" ? "rebuilding" : svc.status === "needs_setup" ? "waiting" : svc.status === "error" ? "failed" : "review";
       cards.push({ slug: c.slug, business: c.name, service: key, label: serviceLabel(key), kind, builtAt: svc.built_at || svc.updated_at || "", detail: svc.detail || "" });
     }
   }

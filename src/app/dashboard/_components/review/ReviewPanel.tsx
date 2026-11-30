@@ -7,7 +7,7 @@ import type { PortalServiceView } from "@/lib/portal-view";
 import { ChatTester } from "./ChatTester";
 import { VoiceTester } from "./VoiceTester";
 
-type Card = DraftCard & { view?: PortalServiceView; assistantId?: string; voiceTestable: boolean };
+type Card = DraftCard & { view?: PortalServiceView; assistantId?: string; voiceTestable: boolean; previewUrl?: string };
 const btn = "min-h-10 px-3 py-2 rounded-lg text-sm font-semibold transition-[background-color,color,opacity] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent active:opacity-80 disabled:opacity-50 cursor-pointer disabled:cursor-wait";
 const KIND: Record<Card["kind"], { text: string; tone: string }> = {
   review: { text: "Ready to review", tone: "bg-accent/15 text-accent" },
@@ -105,6 +105,11 @@ function ReviewCard({ card: c, onDone }: { card: Card; onDone: () => void }) {
       {c.kind === "review" && (
         <div className="mt-4 space-y-3">
           {c.service === "chatbot" && <ChatTester slug={c.slug} />}
+          {c.service === "website" && c.previewUrl && (
+            <a href={c.previewUrl} target="_blank" rel="noopener" className={`${btn} inline-flex items-center border border-border text-text-secondary hover:text-text-primary`}>
+              Open preview ↗
+            </a>
+          )}
           {c.service === "voice-agent" &&
             (c.voiceTestable && c.assistantId ? (
               <VoiceTester assistantId={c.assistantId} />

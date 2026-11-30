@@ -33,6 +33,11 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
     const nextStage = stageAfterApproval(nextServices, client.stage);
     const { error } = await sb.from("clients").update({ services: nextServices, ...(nextStage !== client.stage ? { stage: nextStage } : {}) }).eq("slug", slug);
     if (error) return NextResponse.json({ error: `Couldn't save: ${error.message}` }, { status: 500 });
+    if (service === "website") {
+      // Vince approved this build: the client now previews exactly this version.
+      const { data: site } = await sb.from("sites").select("draft_version").eq("slug", slug).maybeSingle();
+      await sb.from("sites").update({ status: "client_review", approved_version: site?.draft_version ?? null, updated_at: now }).eq("slug", slug);
+    }
     let emailed = false;
     if (client.contact_email) {
       const link = portalUrl(origin, client.portal_token);
@@ -45,7 +50,14 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
   }
 
   // changes / rebuild: save the note (changes only), mark rebuilding, rebuild in the background.
-  if (action === "changes") {
+  if (action === "changes" && service === "website") {
+    // Website notes live on the site itself and feed every page prompt.
+    const { data: site } = await sb.from("sites").select("instructions").eq("slug", slug).maybeSingle();
+    const r = appendInstruction(site?.instructions, body?.note);
+    if (!r.ok) return NextResponse.json({ error: r.error }, { status: 400 });
+    const { error: siteError } = await sb.from("sites").update({ instructions: r.value, updated_at: now }).eq("slug", slug);
+    if (siteError) return NextResponse.json({ error: `Couldn't save the note: ${siteError.message}` }, { status: 500 });
+  } else if (action === "changes") {
     const { data: cfgRow } = await sb.from("client_configs").select("config").eq("slug", slug).maybeSingle();
     const config = (cfgRow?.config || {}) as Record<string, Record<string, unknown>>;
     const cur = config[service] || {};

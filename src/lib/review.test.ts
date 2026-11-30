@@ -6,8 +6,8 @@ import {
   markRebuildFailed,
 } from "./review.ts";
 
-test("review services are the four auto services", () => {
-  assert.deepEqual([...REVIEW_SERVICES], ["chatbot", "voice-agent", "seo-audit", "ai-seo"]);
+test("review services", () => {
+  assert.deepEqual([...REVIEW_SERVICES], ["chatbot", "voice-agent", "seo-audit", "ai-seo", "website"]);
 });
 
 test("missing review field means approved (existing clients unchanged)", () => {
@@ -158,4 +158,10 @@ test("a failed rebuild becomes a failed draft card instead of a stuck rebuilding
   assert.deepEqual(out["seo-audit"], { status: "error", review: "draft", detail: "Rebuild failed: save failed", built_at: "t" });
   assert.equal(draftCards([{ slug: "a", name: "A", services: out }])[0].kind, "failed");
   assert.deepEqual(out.chatbot, { status: "active" });
+});
+
+test("a website still building (pending draft) shows as rebuilding, not reviewable", () => {
+  const cards = draftCards([{ slug: "a", name: "A", services: { website: { status: "pending", review: "draft", built_at: "t", detail: "Building pages" } } }]);
+  assert.equal(cards[0].kind, "rebuilding");
+  assert.equal(cards[0].label, "Website");
 });

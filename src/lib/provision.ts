@@ -10,8 +10,9 @@ import { analyzeAiSeo } from "@/lib/ai-seo";
 import { upsertAssistant, resolveVapiKey } from "@/lib/vapi";
 import Anthropic from "@anthropic-ai/sdk";
 import { parseRevisedFixes, parseRevisedStrings } from "@/lib/review";
+import { startSiteBuild } from "@/lib/site-build";
 
-export type ProvisionStatus = "active" | "needs_setup" | "manual" | "error";
+export type ProvisionStatus = "active" | "needs_setup" | "manual" | "error" | "pending";
 
 export interface ProvisionResult {
   service: string;
@@ -27,12 +28,11 @@ export interface ProvisionResult {
 }
 
 /** Services that are set up automatically from client info. Everything else is run by the team. */
-export const AUTO_SERVICES = ["chatbot", "voice-agent", "seo-audit", "ai-seo"] as const;
+export const AUTO_SERVICES = ["chatbot", "voice-agent", "seo-audit", "ai-seo", "website"] as const;
 
 const MANUAL_DETAIL: Record<string, string> = {
   prospector: "Run from the Outreach tab: create a campaign for this client's industry and area.",
   "review-mgmt": "Set up by the Jontri team (review requests + reply drafting).",
-  website: "Built by the Jontri team.",
   "follow-up": "Set up by the Jontri team.",
   reporting: "Monthly report prepared by the Jontri team.",
   "n8n-workflows": "Custom workflows scoped and built by the Jontri team.",
@@ -214,6 +214,13 @@ export async function provisionService(service: string, slug: string, cfg: Cfg, 
       return provisionSeoAudit(cfg);
     case "ai-seo":
       return provisionAiSeo(cfg);
+    case "website":
+      try {
+        await startSiteBuild(slug, origin);
+        return { service: "website", status: "pending", detail: "Building pages (about 3 minutes). Refresh to check." };
+      } catch (e) {
+        return { service: "website", status: "error", detail: `Couldn't start the website build: ${e instanceof Error ? e.message : "unknown error"}` };
+      }
     default:
       return { service, status: "manual", detail: MANUAL_DETAIL[service] || "Set up by the Jontri team." };
   }

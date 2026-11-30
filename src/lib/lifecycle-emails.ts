@@ -47,6 +47,7 @@ const READY_NEXT: Record<string, { label: string; next: string }> = {
   "voice-agent": { label: "AI receptionist", next: "Open your portal to choose how calls reach your AI receptionist: keep your current number or get a new one." },
   "seo-audit": { label: "SEO audit", next: "Your scores and the top fixes are in your portal." },
   "ai-seo": { label: "AI search report", next: "Your AI search score and recommendations are in your portal." },
+  website: { label: "new website", next: "Open your portal to preview your new website, then approve it or ask for changes." },
 };
 
 export function clientServiceReadyEmail(p: { contactName: string; business: string; serviceKey: string; portalUrl: string }) {
@@ -118,6 +119,20 @@ export function ownerWeeklyDigestEmail(p: { weekStart: string; healthy: number; 
   return {
     subject: subj(`Weekly audit: ${p.healthy} healthy, ${n} need${n === 1 ? "s" : ""} attention`),
     html: shell(`Weekly audit (week of ${esc(p.weekStart)})`, `${list}\n${pending}\n${failed}\n${button(p.reviewUrl, "Open the Review tab")}`),
+  };
+}
+
+export function ownerSiteApprovedEmail(p: { business: string; dashboardUrl: string }) {
+  return { subject: subj(`${p.business} approved their website`), html: shell(`${esc(p.business)} approved their website`, `<p>Next: connect their domain (coming in the next build).</p>
+${button(p.dashboardUrl, "Open the dashboard")}`) };
+}
+
+export function ownerSiteChangesEmail(p: { business: string; note: string; dashboardUrl: string }) {
+  return {
+    subject: subj(`${p.business} asked for website changes`),
+    html: shell(`${esc(p.business)} asked for changes`, `<blockquote style="border-left:3px solid #35e0c2;margin:0;padding:4px 12px">${esc(p.note)}</blockquote>
+<p>The AI is rebuilding it now. It'll be in your Review tab when ready.</p>
+${button(p.dashboardUrl, "Open the Review tab")}`),
   };
 }
 

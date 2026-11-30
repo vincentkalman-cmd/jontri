@@ -20,6 +20,8 @@ import {
   clientWeeklySummaryEmail,
   ownerWeeklyDigestEmail,
   clientPasswordLinkEmail,
+  ownerSiteApprovedEmail,
+  ownerSiteChangesEmail,
 } from "./lifecycle-emails.ts";
 
 test("welcome email links the portal and booking page and lists needs", () => {
@@ -212,4 +214,12 @@ test("password link email: subject per purpose, escaped one-time link, 1 hour", 
 test("welcome email tells clients they can sign in on jontri.com", () => {
   const e = clientWelcomeEmail({ contactName: "Dana", businessName: "Acme", portalUrl: "https://jontri.com/p/t", bookingUrl: "b", needs: [], awaitingProposal: false });
   assert.match(e.html, /Client login/);
+});
+
+test("website emails: client preview ready, owner told of approval and change requests", () => {
+  assert.match(clientServiceReadyEmail({ contactName: "D", business: "Acme", serviceKey: "website", portalUrl: "https://jontri.com/p/t" }).html, /preview your new website/i);
+  assert.match(ownerSiteApprovedEmail({ business: "Acme <x>", dashboardUrl: "d" }).subject, /Acme <x> approved their website/);
+  const ch = ownerSiteChangesEmail({ business: "Acme", note: "More <b>photos</b>", dashboardUrl: "d" });
+  assert.match(ch.html, /More &lt;b&gt;photos&lt;\/b&gt;/);
+  assert.match(ch.subject, /Acme asked for website changes/);
 });
