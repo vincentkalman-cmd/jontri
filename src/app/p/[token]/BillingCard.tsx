@@ -2,10 +2,9 @@
 
 import { useEffect, useRef, useState } from "react";
 import { LuCreditCard, LuCheck } from "react-icons/lu";
-import { panelCls, primaryBtn, ghostBtn } from "@/components/site/ui";
+import { appCard, appPrimaryBtn, appGhostBtn } from "@/components/app/ui";
 import type { BillingStatus } from "@/lib/billing";
 
-const focusRing = "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent";
 
 export interface BillingCardProps {
   token: string;
@@ -89,11 +88,18 @@ export function BillingCard(p: BillingCardProps) {
   }
 
   return (
-    <section aria-labelledby="billing-h" className={`${panelCls} p-5 sm:p-6`}>
+    <section aria-labelledby="billing-h" className={`${appCard} p-5 sm:p-6`}>
       {p.justPaid && p.status === "paid" && (
         <p role="status" className="mb-4 inline-flex items-center gap-2 rounded-full bg-accent/15 px-3 py-1 text-sm font-semibold text-accent">
           <LuCheck size={16} aria-hidden /> Payment received
         </p>
+      )}
+      {p.status === "unpaid" && !processing && p.monthlyRate && (
+        <div className="mb-5 border-b border-white/[.06] pb-5">
+          <p className="font-mono text-[11px] uppercase tracking-[0.08em] text-text-muted">Due today</p>
+          <p className="mt-2 font-display text-4xl font-extrabold tracking-[-0.03em] text-text-primary">${p.monthlyRate.toLocaleString("en-US")}</p>
+          <p className="mt-1 text-sm text-text-secondary">Your Jontri plan, first month</p>
+        </div>
       )}
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div className="flex items-start gap-3">
@@ -106,12 +112,12 @@ export function BillingCard(p: BillingCardProps) {
           </div>
         </div>
         {action && (
-          <button type="button" onClick={() => go(action.kind)} disabled={busy} className={`${action.primary ? primaryBtn : ghostBtn} ${focusRing} sm:flex-shrink-0`}>
+          <button type="button" onClick={() => go(action.kind)} disabled={busy} className={`${action.primary ? appPrimaryBtn : appGhostBtn} sm:flex-shrink-0`}>
             {busy ? "Opening Stripe…" : action.label}
           </button>
         )}
       </div>
-      {error && <p role="alert" className="mt-3 text-sm text-red-300">{error}</p>}
+      {error && <p role="alert" className="mt-3 text-sm text-[var(--app-red)]">{error}</p>}
     </section>
   );
 }

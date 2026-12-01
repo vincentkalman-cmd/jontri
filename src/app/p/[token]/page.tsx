@@ -10,9 +10,22 @@ import { readSchedule } from "@/lib/voice-schedule";
 import { PortalView } from "./PortalView";
 import { isBillingStatus } from "@/lib/billing";
 import { missingWebsiteServices, type Svc } from "@/lib/review";
+import { conversationsThisWeek, type AuditRow } from "@/lib/dashboard-home";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Your Jontri portal", robots: { index: false, follow: false }, referrer: "no-referrer" };
+
+/** This week's chats and calls for the live Overview (calls as of the latest weekly audit). */
+async function loadWeek(slug: string): Promise<{ chats: number; calls: number }> {
+  const supabase = getSupabaseAdmin();
+  const since7 = new Date(Date.now() - 7 * 86_400_000).toISOString();
+  const since35 = new Date(Date.now() - 35 * 86_400_000).toISOString().slice(0, 10);
+  const [{ count: chats }, { data: auditRows }] = await Promise.all([
+    supabase.from("chat_events").select("id", { count: "exact", head: true }).eq("slug", slug).eq("kind", "conversation").gte("created_at", since7),
+    supabase.from("weekly_audits").select("slug, week_start, checks").eq("slug", slug).gte("week_start", since35),
+  ]);
+  return conversationsThisWeek(chats || 0, (auditRows || []) as AuditRow[]);
+}
 
 export default async function PortalPage({ params, searchParams }: { params: Promise<{ token: string }>; searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const { token } = await params;
@@ -44,8 +57,11 @@ export default async function PortalPage({ params, searchParams }: { params: Pro
   const chatCfg = (config.chatbot || {}) as Record<string, unknown>;
   const chatColor = typeof chatCfg.primaryColor === "string" && /^#[0-9a-fA-F]{3,8}$/.test(chatCfg.primaryColor) ? chatCfg.primaryColor : "#35E0C2";
 
+  const week = await loadWeek(client.slug);
+
   return (
     <PortalView
+      week={week}
       token={token}
       name={client.name}
       industry={client.industry || ""}
