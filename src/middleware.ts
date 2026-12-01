@@ -57,7 +57,7 @@ async function verifyJwt(token: string, secret: string): Promise<boolean> {
 export async function middleware(request: NextRequest) {
   const { pathname } = request.nextUrl;
 
-  const protectedPaths = ["/dashboard", "/api/clients", "/api/voice-agent", "/api/ai-seo", "/api/outreach", "/api/leads", "/api/review"];
+  const protectedPaths = ["/dashboard", "/api/clients", "/api/voice-agent", "/api/ai-seo", "/api/outreach", "/api/leads", "/api/review", "/api/dashboard"];
   const isProtected = protectedPaths.some((p) => pathname.startsWith(p));
 
   if (!isProtected) return NextResponse.next();
@@ -85,5 +85,6 @@ export const config = {
     "/api/outreach/:path*",
     "/api/leads/:path*",
     "/api/review/:path*",
+    "/api/dashboard/:path*",
   ],
 };
