@@ -76,3 +76,32 @@ body {
   outline: 2px solid var(--color-accent-light);
   outline-offset: 2px;
 }
+
+/* ── App shell (owner dashboard + client portal). Marketing pages never get this class. ── */
+.app-shell {
+  --color-bg-primary: #040907;
+  --color-bg-secondary: #07100d;
+  --color-bg-card: #0a1411;
+  --color-bg-card-hover: #0f1c18;
+  --color-border: #15241f;
+  --color-border-accent: rgba(53, 224, 194, 0.35);
+  --color-text-secondary: #a9b5ae;
+  --color-text-muted: #7f8c85;
+  --app-raised: #0a1411;
+  --app-floating: #0f1c18;
+  --app-glow-green: #3ee08f;
+  --app-amber: #f2b24c;
+  --app-red: #ff7a6b;
+  background-color: var(--color-bg-primary);
+  color: var(--color-text-primary);
+  min-height: 100dvh;
+  font-variant-numeric: tabular-nums;
+}
+.app-shell .app-grain {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='.5'/%3E%3C/svg%3E");
+  opacity: 0.06;
+  mix-blend-mode: overlay;
+}
+@keyframes app-orb { 0%,100% { transform: scale(1); opacity: .85 } 50% { transform: scale(1.06); opacity: 1 } }
+.app-shell .app-orb { animation: app-orb 6s cubic-bezier(.45,0,.55,1) infinite; }
+@media (prefers-reduced-motion: reduce) { .app-shell .app-orb { animation: none; } }
