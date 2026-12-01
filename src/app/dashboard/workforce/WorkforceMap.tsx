@@ -6,7 +6,7 @@ import { focusRing } from "@/components/app/ui";
 import type { WorkerNode } from "@/lib/workforce";
 
 const ICONS: Record<string, IconType> = { chatbot: LuMessagesSquare, "voice-agent": LuPhoneCall, website: LuGlobe, "seo-audit": LuSearch, "ai-seo": LuSparkles };
-const STROKE = { ok: "#35e0c2", waiting: "#f2b24c", flagged: "#ff7a6b", idle: "rgba(255,255,255,0.12)" };
+const STROKE = { ok: "#35e0c2", waiting: "#f2b24c", flagged: "#ff7a6b", idle: "rgba(53,224,194,0.28)" };
 
 function NodeButton({ n, selected, onSelect, className = "" }: { n: WorkerNode; selected: boolean; onSelect: (k: string | null) => void; className?: string }) {
   const Icon = ICONS[n.key];
@@ -56,7 +56,7 @@ export function WorkforceMap({ nodes, health, selected, onSelect }: { nodes: Wor
             </radialGradient>
           </defs>
           {pos.map((p, i) => (
-            <line key={i} x1="280" y1="240" x2={p.x} y2={p.y} stroke={STROKE[nodes[i].tone]} strokeWidth="1.5" strokeDasharray="4 6" opacity=".8" />
+            <line key={i} x1="280" y1="240" x2={p.x} y2={p.y} stroke={STROKE[nodes[i].tone]} strokeWidth={nodes[i].tone === "idle" ? 1.25 : 2} strokeDasharray={nodes[i].tone === "idle" ? "3 7" : "6 5"} style={nodes[i].tone === "idle" ? undefined : { filter: `drop-shadow(0 0 4px ${STROKE[nodes[i].tone]})` }} />
           ))}
           <circle cx="280" cy="240" r="110" fill="url(#wf-core)" />
           <circle cx="280" cy="240" r="64" fill="#040907" stroke="rgba(255,255,255,0.08)" strokeWidth="8" />

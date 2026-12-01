@@ -55,8 +55,12 @@ export function HomeView() {
       <section className={`${appCard} relative mb-6 overflow-hidden p-6 sm:p-10`}>
         <div
           aria-hidden
-          className="app-orb pointer-events-none absolute -right-20 -top-24 h-72 w-72 rounded-full bg-[radial-gradient(circle_at_40%_40%,rgba(156,241,225,0.9),rgba(53,224,194,0.45)_30%,rgba(62,224,143,0.12)_60%,transparent_72%)] blur-[2px] sm:right-12 sm:top-1/2 sm:-translate-y-1/2"
-        />
+          className="pointer-events-none absolute -right-16 -top-16 h-44 w-44 opacity-40 sm:right-16 sm:top-1/2 sm:h-36 sm:w-36 sm:-translate-y-1/2 lg:h-40 lg:w-40 sm:opacity-100"
+        >
+          {/* Halo, then the orb itself (breathing via .app-orb; off for reduced motion). */}
+          <div className="absolute -inset-10 rounded-full bg-[radial-gradient(circle,rgba(53,224,194,0.28),rgba(62,224,143,0.08)_45%,transparent_70%)]" />
+          <div className="app-orb absolute inset-0 rounded-full bg-[radial-gradient(circle_at_35%_30%,#d9fff6_0%,#9cf1e1_14%,#35e0c2_38%,#128f78_68%,#06372e_100%)] shadow-[0_0_80px_10px_rgba(53,224,194,0.35),inset_-18px_-22px_40px_rgba(2,26,21,0.55)]" />
+        </div>
         <p className="relative font-mono text-xs uppercase tracking-[0.08em] text-accent">{hello.date || " "}</p>
         <h1 className="relative mt-3 font-display text-4xl font-extrabold tracking-[-0.04em] text-text-primary sm:text-5xl">{hello.greet}, Vince.</h1>
         <p className="relative mt-2 text-text-secondary">Here&apos;s how your AI crew is doing.</p>

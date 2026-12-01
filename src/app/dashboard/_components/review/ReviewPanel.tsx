@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import { appCard } from "@/components/app/ui";
 import type { DraftCard } from "@/lib/review";
 import type { AlertCard } from "@/lib/weekly-audit";
 import type { PortalServiceView } from "@/lib/portal-view";
@@ -50,7 +51,7 @@ export function ReviewPanel({ onCountChange }: { onCountChange: (n: number) => v
   return (
     <div className="space-y-4">
       {error && <p role="alert" className="text-sm text-red-300">{error}</p>}
-      {cards.length === 0 && alerts.length === 0 && !error && <p className="text-text-muted">Nothing waiting. New client setups land here as drafts before the client sees them, and weekly audit problems show up here too.</p>}
+      {cards.length === 0 && alerts.length === 0 && !error && <div className={`${appCard} p-8 text-center`}><p className="font-display text-xl font-bold text-text-primary">Nothing waiting on you</p><p className="mx-auto mt-2 max-w-md text-sm text-text-secondary">New client setups land here as drafts before the client sees them, and weekly audit problems show up here too.</p></div>}
       {alerts.map((a) => <AlertCardView key={`alert-${a.slug}-${a.weekStart}`} alert={a} onDone={load} />)}
       {cards.map((c) => <ReviewCard key={`${c.slug}/${c.service}`} card={c} onDone={load} />)}
     </div>

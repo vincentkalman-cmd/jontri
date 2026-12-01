@@ -122,8 +122,9 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
             >
               <LuMenu size={20} />
             </button>
-            <p className="font-mono text-xs uppercase tracking-[0.08em] text-text-muted">
-              Jontri OS <span className="text-text-secondary">/ {title}</span>
+            <p className="truncate whitespace-nowrap font-mono text-xs uppercase tracking-[0.08em] text-text-muted">
+              <span className="hidden sm:inline">Jontri OS / </span>
+              <span className="text-text-secondary">{title}</span>
             </p>
             <div className="ml-auto flex gap-2">
               <button type="button" onClick={() => setQuickDeploy(true)} className={appGhostBtn} aria-label="Quick deploy">

@@ -1,5 +1,7 @@
 "use client";
 
+import { Tile } from "@/components/app/ui";
+
 interface StatsBarProps {
   activeClients: number;
   totalServices: number;
@@ -7,34 +9,13 @@ interface StatsBarProps {
   totalClients: number;
 }
 
-export function StatsBar({
-  activeClients,
-  totalServices,
-  pendingServices,
-  totalClients,
-}: StatsBarProps) {
-  const stats = [
-    { label: "Active Clients", value: activeClients, color: "text-text-primary" },
-    { label: "Services Deployed", value: totalServices, color: "text-text-primary" },
-    {
-      label: "Pending Setup",
-      value: pendingServices,
-      color: pendingServices > 0 ? "text-yellow-400" : "text-text-primary",
-    },
-    { label: "Total Clients", value: totalClients, color: "text-text-primary" },
-  ];
-
+export function StatsBar({ activeClients, totalServices, pendingServices, totalClients }: StatsBarProps) {
   return (
-    <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 mb-8">
-      {stats.map((stat) => (
-        <div
-          key={stat.label}
-          className="bg-bg-card border border-border rounded-xl p-5"
-        >
-          <p className="text-text-muted text-sm">{stat.label}</p>
-          <p className={`text-3xl font-bold mt-1 ${stat.color}`}>{stat.value}</p>
-        </div>
-      ))}
+    <div className="mb-8 grid grid-cols-2 gap-4 sm:grid-cols-4">
+      <Tile label="Active clients" value={activeClients} />
+      <Tile label="Services deployed" value={totalServices} />
+      <Tile label="Pending setup" value={pendingServices} tone={pendingServices > 0 ? "waiting" : undefined} />
+      <Tile label="Total clients" value={totalClients} />
     </div>
   );
 }
