@@ -17,3 +17,20 @@ export function stepStates(current: PortalStep): { key: PortalStep; label: strin
   const idx = PORTAL_STEPS.indexOf(current);
   return PORTAL_STEPS.map((key, i) => ({ key, label: PORTAL_STEP_LABELS[key], state: i < idx ? "done" : i === idx ? "current" : "upcoming" }));
 }
+
+/** Payment card above the Build / Review panel while a payment is due, or right after paying (confirmation). Payment and Live already show it. */
+export function showBillingCard(i: { step: PortalStep; billingStatus: string | null; justPaid: boolean }): boolean {
+  if (i.step === "payment" || i.step === "live") return false;
+  return i.billingStatus === "unpaid" || i.billingStatus === "past_due" || i.justPaid;
+}
+
+/** Details waits only on what the client can do in the portal themselves: adding their website. Other checklist items are listed, not blocking. */
+export function detailsOpen(i: { needsWebsite: boolean }): boolean {
+  return i.needsWebsite;
+}
+
+/** Services the owner approved (full controls for the client) vs ones still being built. */
+export function splitCrew(views: Record<string, { visible: boolean }>): { ready: string[]; building: string[] } {
+  const keys = Object.keys(views);
+  return { ready: keys.filter((k) => views[k].visible), building: keys.filter((k) => !views[k].visible) };
+}

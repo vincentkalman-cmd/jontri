@@ -11,6 +11,8 @@ export type Inv = {
   dueDate: number | null;
   paidAt: number | null;
   url: string | null;
+  /** Charge attempts; > 0 on an open invoice with no due date means an automatic charge failed. */
+  attemptCount: number;
 };
 export type Sub = {
   id: string;
@@ -59,6 +61,7 @@ export function toInv(raw: unknown): Inv | null {
     dueDate: num(r.due_date),
     paidAt,
     url: str(r.hosted_invoice_url) || null,
+    attemptCount: num(r.attempt_count) ?? 0,
   };
 }
 
@@ -119,14 +122,17 @@ export function billingStats(invoices: Inv[], subs: Sub[], nowMs: number): Billi
     ? Math.round((recentPaid.reduce((n, i) => n + ((i.paidAt as number) - i.created) / 86400, 0) / recentPaid.length) * 10) / 10
     : null;
 
-  const overdue = invoices.filter((i) => i.status === "open" && i.dueDate !== null && i.dueDate < nowSec);
+  // Sent invoices are late after their due date. Automatic (subscription) charges have no due date: they are late once a charge attempt failed.
+  const lateSince = (i: Inv): number | null =>
+    i.status !== "open" ? null : i.dueDate !== null ? (i.dueDate < nowSec ? i.dueDate : null) : i.attemptCount > 0 ? i.created : null;
+  const overdue = invoices.filter((i) => lateSince(i) !== null);
   const pastDueList = overdue
     .map((i) => ({
       invoiceId: i.id,
       customer: i.customer,
       customerName: i.customerName,
       amount: i.amountDue,
-      daysLate: Math.floor((nowSec - (i.dueDate as number)) / 86400),
+      daysLate: Math.floor((nowSec - (lateSince(i) as number)) / 86400),
       url: i.url,
     }))
     .sort((a, b) => b.daysLate - a.daysLate);

@@ -33,3 +33,26 @@ test("stepStates marks done / current / upcoming in order", () => {
   assert.deepEqual(s.map((x) => x.key), [...PORTAL_STEPS]);
   assert.equal(s[5].label, "Live");
 });
+
+test("review fix: payment card shows in Build and Review while a payment is due or just made", async () => {
+  const { showBillingCard } = await import("./portal-step.ts");
+  assert.equal(showBillingCard({ step: "build", billingStatus: "unpaid", justPaid: false }), true);
+  assert.equal(showBillingCard({ step: "review", billingStatus: "past_due", justPaid: false }), true);
+  assert.equal(showBillingCard({ step: "build", billingStatus: "paid", justPaid: true }), true);
+  assert.equal(showBillingCard({ step: "build", billingStatus: "paid", justPaid: false }), false);
+  assert.equal(showBillingCard({ step: "build", billingStatus: null, justPaid: false }), false);
+  assert.equal(showBillingCard({ step: "payment", billingStatus: "unpaid", justPaid: false }), false); // the Payment panel already has it
+  assert.equal(showBillingCard({ step: "live", billingStatus: "past_due", justPaid: false }), false); // Live has its Billing tab
+});
+
+test("review fix: Details only waits on what the client can do in the portal (their website)", async () => {
+  const { detailsOpen } = await import("./portal-step.ts");
+  assert.equal(detailsOpen({ needsWebsite: true }), true);
+  assert.equal(detailsOpen({ needsWebsite: false }), false);
+});
+
+test("review fix: Build splits approved services (full controls) from ones still being built", async () => {
+  const { splitCrew } = await import("./portal-step.ts");
+  assert.deepEqual(splitCrew({ chatbot: { visible: true }, website: { visible: false }, "voice-agent": { visible: true } }), { ready: ["chatbot", "voice-agent"], building: ["website"] });
+  assert.deepEqual(splitCrew({}), { ready: [], building: [] });
+});

@@ -19,7 +19,7 @@ test("toInv reads paid_at from status_transitions and expanded customers", () =>
   });
   assert.deepEqual(inv, {
     id: "in_1", customer: "cus_1", customerName: "Acme HVAC", status: "paid", amountPaid: 150000, amountDue: 150000,
-    created: sec("2026-12-01T00:00:00Z"), dueDate: null, paidAt: sec("2026-12-03T00:00:00Z"), url: "https://inv",
+    created: sec("2026-12-01T00:00:00Z"), dueDate: null, paidAt: sec("2026-12-03T00:00:00Z"), url: "https://inv", attemptCount: 0,
   });
   assert.equal(toInv({ id: 5 }), null);
   assert.equal(toInv(null), null);
@@ -48,7 +48,7 @@ test("monthlyAmount normalises yearly, weekly and multi-month prices", () => {
 
 const inv = (o: Partial<Inv>): Inv => ({
   id: "in", customer: "cus_1", customerName: "Acme", status: "paid", amountPaid: 0, amountDue: 0,
-  created: sec("2026-12-01T00:00:00Z"), dueDate: null, paidAt: null, url: null, ...o,
+  created: sec("2026-12-01T00:00:00Z"), dueDate: null, paidAt: null, url: null, attemptCount: 0, ...o,
 });
 const sub = (o: Partial<Sub>): Sub => ({
   id: "sub", customer: "cus_1", customerName: "Acme", status: "active", periodEnd: sec("2026-12-20T00:00:00Z"),
@@ -106,4 +106,13 @@ test("billingStats: empty inputs give zeros and null average", () => {
   assert.equal(st.mrr, 0);
   assert.equal(st.avgDaysToPay, null);
   assert.equal(st.months.every((m) => m.total === 0), true);
+});
+
+test("review fix: a failed automatic charge (no due date, attempted) counts as past due, days late from creation", () => {
+  const raw = toInv({ id: "in_f", customer: "cus_9", status: "open", amount_paid: 0, amount_due: 150000, created: sec("2026-12-10T12:00:00Z"), due_date: null, attempt_count: 2, collection_method: "charge_automatically" });
+  assert.equal(raw?.attemptCount, 2);
+  const st = billingStats([raw as Inv, inv({ id: "fresh", status: "open", amountDue: 9900, dueDate: null, attemptCount: 0 })], [], NOW);
+  assert.deepEqual(st.pastDue, { amount: 150000, clients: 1 });
+  assert.equal(st.pastDueList[0].invoiceId, "in_f");
+  assert.equal(st.pastDueList[0].daysLate, 5);
 });

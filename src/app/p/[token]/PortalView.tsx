@@ -4,7 +4,7 @@ import { useEffect, useState, useSyncExternalStore } from "react";
 import { LuCalendar } from "react-icons/lu";
 import { AppBackdrop } from "@/components/app/AppBackdrop";
 import { appCard, appCardRaised, appGhostBtn } from "@/components/app/ui";
-import { portalStep, stepStates, type PortalStep } from "@/lib/portal-step";
+import { portalStep, stepStates, showBillingCard, detailsOpen, splitCrew, type PortalStep } from "@/lib/portal-step";
 import type { PortalServiceView } from "@/lib/portal-view";
 import type { Stage } from "@/lib/lifecycle";
 import type { VoiceSchedule } from "@/lib/voice-schedule";
@@ -89,7 +89,8 @@ export function PortalView(p: Props) {
     setViewing(null);
   }
 
-  const needsOpen = p.needs.some((n) => !n.done) || p.needsWebsite;
+  const needsOpen = detailsOpen({ needsWebsite: p.needsWebsite });
+  const crew = splitCrew(p.services);
   const seenWelcome = dismissedWelcome || stored !== "0";
   const current = portalStep({ stage, billingStatus: p.billing.status, needsOpen, seenWelcome });
   const steps = stepStates(current);
@@ -116,7 +117,7 @@ export function PortalView(p: Props) {
   } else if (shown === "details") {
     panel = (
       <div className="space-y-6">
-        <StepHeading kicker="Details" title="A few things we need from you" text="This step finishes on its own once these are done." />
+        <StepHeading kicker="Details" title="A few things we need from you" text="Add your website below and we'll take it from there. Anything else on the list can wait." />
         {needsSection}
         {!needsOpen && <p className="text-sm text-text-secondary">All done here. We&apos;ve got what we need.</p>}
         {kickoff}
@@ -125,8 +126,14 @@ export function PortalView(p: Props) {
   } else if (shown === "build") {
     panel = (
       <BuildPanel>
-        {needsOpen && needsSection}
-        <CrewSection {...crewProps} mode="status" />
+        {needsSection}
+        {crew.building.length > 0 && <CrewSection {...crewProps} only={crew.building} mode="status" />}
+        {crew.ready.length > 0 && (
+          <>
+            <TryItSection hasChatbot={hasChatbot} voice={voice} />
+            <CrewSection {...crewProps} only={crew.ready} mode="full" />
+          </>
+        )}
         {kickoff}
       </BuildPanel>
     );
@@ -166,7 +173,7 @@ export function PortalView(p: Props) {
         content: (
           <>
             <TryItSection hasChatbot={hasChatbot} voice={voice} />
-            <CrewSection {...crewProps} mode="full" />
+            <CrewSection {...crewProps} only={Object.keys(p.services).filter((k) => k !== "website")} mode="full" />
           </>
         ),
       },
@@ -194,6 +201,7 @@ export function PortalView(p: Props) {
       </header>
       <main className="mx-auto max-w-4xl space-y-6 px-4 pb-16 pt-8 sm:px-6">
         {current !== "live" && stored !== null && <StepBar steps={steps} viewing={shown} onView={(s) => setViewing(s === current ? null : s)} />}
+        {stored !== null && showBillingCard({ step: current, billingStatus: p.billing.status, justPaid: p.billing.justPaid }) && <BillingCard token={p.token} {...p.billing} />}
         {stored === null ? (
           <div className={`${appCardRaised} h-72 animate-pulse motion-reduce:animate-none`} />
         ) : current === "live" ? (
