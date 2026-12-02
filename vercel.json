@@ -1,6 +1,16 @@
 {
   "crons": [
-    { "path": "/api/cron/lead-reminder", "schedule": "0 14 * * *" },
-    { "path": "/api/cron/weekly-audit", "schedule": "0 14 * * 1" }
+    {
+      "path": "/api/cron/lead-reminder",
+      "schedule": "0 14 * * *"
+    },
+    {
+      "path": "/api/cron/weekly-audit",
+      "schedule": "0 14 * * 1"
+    },
+    {
+      "path": "/api/cron/site-domains",
+      "schedule": "0 * * * *"
+    }
   ]
 }

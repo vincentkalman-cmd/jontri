@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
-import { LuTriangleAlert, LuCircleX, LuCreditCard, LuWrench, LuArrowRight } from "react-icons/lu";
+import { LuTriangleAlert, LuCircleX, LuCreditCard, LuWrench, LuArrowRight, LuGlobe } from "react-icons/lu";
 import { Tile, LoadError, appCard, focusRing } from "@/components/app/ui";
 import { greeting, formatUsd, relativeDays } from "@/lib/app-format";
 import type { AttentionItem, Activity } from "@/lib/dashboard-home";
@@ -12,12 +12,12 @@ type Home = {
   clients: Block<{ active: number; total: number }>;
   revenue: Block<{ mrr: number; testMode: boolean }>;
   waiting: Block<number>;
-  conversations: Block<{ chats: number; calls: number }>;
+  conversations: Block<{ chats: number; calls: number; forms: number }>;
   attention: Block<AttentionItem[]>;
   activity: Block<Activity[]>;
 };
-const ICON = { failed: LuCircleX, alert: LuTriangleAlert, past_due: LuCreditCard, needs_setup: LuWrench };
-const TONE = { failed: "text-[var(--app-red)]", alert: "text-[var(--app-red)]", past_due: "text-[var(--app-amber)]", needs_setup: "text-[var(--app-amber)]" };
+const ICON = { failed: LuCircleX, alert: LuTriangleAlert, past_due: LuCreditCard, needs_setup: LuWrench, dns: LuGlobe };
+const TONE = { failed: "text-[var(--app-red)]", alert: "text-[var(--app-red)]", past_due: "text-[var(--app-amber)]", needs_setup: "text-[var(--app-amber)]", dns: "text-[var(--app-amber)]" };
 
 export function HomeView() {
   const [home, setHome] = useState<Home | null>(null);
@@ -94,8 +94,8 @@ export function HomeView() {
         />
         <Tile
           label="Conversations this week"
-          value={!home ? dash : home.conversations.ok ? home.conversations.data.chats + home.conversations.data.calls : dash}
-          hint={!home ? undefined : home.conversations.ok ? `${home.conversations.data.chats} chats · ${home.conversations.data.calls} calls as of last audit` : miss}
+          value={!home ? dash : home.conversations.ok ? home.conversations.data.chats + home.conversations.data.calls + home.conversations.data.forms : dash}
+          hint={!home ? undefined : home.conversations.ok ? `${home.conversations.data.chats} chats · ${home.conversations.data.calls} calls · ${home.conversations.data.forms} messages` : miss}
           href="/dashboard/workforce"
         />
       </div>

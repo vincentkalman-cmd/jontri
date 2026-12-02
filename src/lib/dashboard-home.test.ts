@@ -48,6 +48,18 @@ test("callsFromAudits uses each client's newest week only and counts calls that 
   assert.deepEqual(calls, { a: 7, b: 5, c: 0 });
   assert.deepEqual(
     conversationsThisWeek(4, [{ slug: "a", week_start: "2026-11-30", checks: [{ service: "voice-agent", name: "Calls completing", ok: true, detail: "7 calls this week" }] }]),
-    { chats: 4, calls: 7 },
+    { chats: 4, calls: 7, forms: 0 },
   );
+});
+
+test("needsAttention lists domains waiting on DNS after the other kinds", () => {
+  const items = needsAttention([c({ slug: "p", billing_status: "past_due" })], [], [{ slug: "d", business: "Dee", domain: "dee.com" }]);
+  assert.deepEqual(items.map((i) => i.kind), ["past_due", "dns"]);
+  assert.equal(items[1].text, "dee.com is waiting for DNS");
+  assert.equal(items[1].href, "/dashboard/clients?client=d");
+});
+
+test("conversationsThisWeek includes website form messages", () => {
+  assert.deepEqual(conversationsThisWeek(2, [], 3), { chats: 2, calls: 0, forms: 3 });
+  assert.deepEqual(conversationsThisWeek(2, []), { chats: 2, calls: 0, forms: 0 });
 });

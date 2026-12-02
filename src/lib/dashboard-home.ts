@@ -9,7 +9,7 @@ export type HomeClient = {
   services: Record<string, { status?: string; review?: string; built_at?: string; reviewed_at?: string; detail?: string }>;
 };
 export type AuditRow = { slug: string; week_start: string; checks: { service: string; name: string; ok: boolean | null; detail: string }[] };
-export type AttentionItem = { kind: "failed" | "alert" | "past_due" | "needs_setup"; slug: string; business: string; text: string; href: string };
+export type AttentionItem = { kind: "failed" | "alert" | "past_due" | "needs_setup" | "dns"; slug: string; business: string; text: string; href: string };
 export type Activity = { at: string; slug: string; business: string; text: string };
 
 const LABELS: Record<string, string> = { chatbot: "AI Chatbot", "voice-agent": "AI receptionist", "seo-audit": "SEO audit", "ai-seo": "AI search report", website: "Website" };
@@ -20,7 +20,11 @@ export function activeClients(clients: HomeClient[]): { active: number; total: n
   return { active: clients.filter((c) => ["building", "review", "live"].includes(c.stage)).length, total: clients.length };
 }
 
-export function needsAttention(clients: HomeClient[], alerts: { slug: string; business: string; problems: string[] }[]): AttentionItem[] {
+export function needsAttention(
+  clients: HomeClient[],
+  alerts: { slug: string; business: string; problems: string[] }[],
+  dnsWaiting: { slug: string; business: string; domain: string }[] = [],
+): AttentionItem[] {
   const failed: AttentionItem[] = [];
   const pastDue: AttentionItem[] = [];
   const setup: AttentionItem[] = [];
@@ -34,7 +38,8 @@ export function needsAttention(clients: HomeClient[], alerts: { slug: string; bu
     if (c.billing_status === "past_due") pastDue.push({ kind: "past_due", slug: c.slug, business: c.name, text: "Payment past due", href: clientHref(c.slug) });
   }
   const alertItems: AttentionItem[] = alerts.map((a) => ({ kind: "alert", slug: a.slug, business: a.business, text: a.problems[0] || "Weekly audit found a problem", href: "/dashboard/review" }));
-  return [...failed, ...alertItems, ...pastDue, ...setup].slice(0, 8);
+  const dns: AttentionItem[] = dnsWaiting.map((d) => ({ kind: "dns", slug: d.slug, business: d.business, text: `${d.domain} is waiting for DNS`, href: clientHref(d.slug) }));
+  return [...failed, ...alertItems, ...pastDue, ...setup, ...dns].slice(0, 8);
 }
 
 export function recentActivity(clients: HomeClient[], siteApprovals: { slug: string; at: string }[]): Activity[] {
@@ -71,6 +76,6 @@ export function callsFromAudits(audits: AuditRow[]): Record<string, number> {
   return out;
 }
 
-export function conversationsThisWeek(chats: number, audits: AuditRow[]): { chats: number; calls: number } {
-  return { chats, calls: Object.values(callsFromAudits(audits)).reduce((n, v) => n + v, 0) };
+export function conversationsThisWeek(chats: number, audits: AuditRow[], forms = 0): { chats: number; calls: number; forms: number } {
+  return { chats, calls: Object.values(callsFromAudits(audits)).reduce((n, v) => n + v, 0), forms };
 }
