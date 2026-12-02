@@ -1,4 +1,5 @@
 /** Lifecycle email templates. Pure — no app imports. All inputs are escaped. */
+import type { Lead } from "./site-leads";
 
 export function formatUsd(cents: number): string {
   const whole = cents % 100 === 0;
@@ -375,6 +376,22 @@ export function ownerMockupLeadEmail(p: { email: string; site: string; outcome: 
       `<p><strong>${esc(p.email)}</strong> asked for a redesign of ${esc(p.site)}.</p>
 <p>${what}</p>
 ${button(p.dashboardUrl, "Open Leads")}`,
+    ),
+  };
+}
+
+export function clientSiteLeadEmail(p: { business: string; lead: Lead; host: string }) {
+  const row = (label: string, v: string) => (v ? `<p style="margin:0 0 6px"><strong>${esc(label)}:</strong> ${esc(v)}</p>` : "");
+  const extra = Object.entries(p.lead.extra)
+    .map(([k, v]) => row(k, v))
+    .join("");
+  return {
+    subject: subj(`New message from your website${p.lead.name ? `: ${p.lead.name}` : ""}`),
+    html: shell(
+      "New message from your website",
+      `${row("Name", p.lead.name)}${row("Email", p.lead.email)}${row("Phone", p.lead.phone)}${extra}
+${p.lead.message ? `<blockquote style="border-left:3px solid #35e0c2;margin:12px 0;padding:4px 12px;white-space:pre-wrap">${esc(p.lead.message)}</blockquote>` : ""}
+<p style="color:#7a756d">Sent from the contact form on ${esc(p.host)}.${p.lead.email ? " Reply to this email to answer them directly." : ""}</p>`,
     ),
   };
 }

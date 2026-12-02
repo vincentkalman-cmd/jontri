@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
+  clientSiteLeadEmail,
   ownerNewSignupEmail,
   clientWelcomeEmail,
   clientReadyForReviewEmail,
@@ -222,4 +223,10 @@ test("website emails: client preview ready, owner told of approval and change re
   const ch = ownerSiteChangesEmail({ business: "Acme", note: "More <b>photos</b>", dashboardUrl: "d" });
   assert.match(ch.html, /More &lt;b&gt;photos&lt;\/b&gt;/);
   assert.match(ch.subject, /Acme asked for website changes/);
+});
+
+test("clientSiteLeadEmail escapes visitor input", () => {
+  const e = clientSiteLeadEmail({ business: "Acme", host: "acme.com", lead: { name: "<b>Jane</b>", email: "j@x.co", phone: "", message: "<script>x</script>", extra: { "<i>k</i>": "v" } } });
+  assert.doesNotMatch(e.html, /<script>|<b>Jane|<i>k/);
+  assert.match(e.subject, /New message from your website: <b>Jane<\/b>/);
 });
