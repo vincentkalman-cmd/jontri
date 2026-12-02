@@ -52,3 +52,42 @@ test("subdomainFor: kebab of the business name, numbered on collision", () => {
   assert.equal(subdomainFor("!!!", []), "site");
   assert.ok(subdomainFor("A".repeat(80), []).length <= 40);
 });
+
+test("review fix: domain view keeps the TXT verification record after reload", async () => {
+  const { domainViewOf } = await import("./site-domains.ts");
+  const v = domainViewOf(
+    { status: "client_approved", live_version: 4, subdomain: null, domain: "acme.com", domain_status: "pending", domain_error: "Add the TXT record", domain_live_at: null, domain_verification: [{ type: "TXT", domain: "_vercel.acme.com", value: "vc=1" }] },
+    "",
+  );
+  assert.deepEqual(v.records[2], { type: "TXT", name: "_vercel", value: "vc=1" });
+  assert.equal(v.liveUrl, null);
+  const live = domainViewOf({ status: "client_approved", live_version: 4, subdomain: "acme", domain: null, domain_status: null, domain_error: null, domain_live_at: null, domain_verification: null }, "jontrisites.com");
+  assert.equal(live.liveUrl, "https://acme.jontrisites.com");
+});
+
+test("review fix: a domain already on Jontri's Vercel project can only be claimed by the site that owns it", async () => {
+  const { addOutcome } = await import("./site-domains.ts");
+  assert.equal(addOutcome({ posted: true, existsOnProject: false, mappedToThisSite: false }), "ok");
+  assert.equal(addOutcome({ posted: false, existsOnProject: true, mappedToThisSite: true }), "ok");
+  assert.equal(addOutcome({ posted: false, existsOnProject: true, mappedToThisSite: false }), "taken");
+  assert.equal(addOutcome({ posted: false, existsOnProject: false, mappedToThisSite: false }), "error");
+});
+
+test("review fix: the app's own host is reserved", () => {
+  assert.equal(normalizeDomain("app.example.com", "", ["app.example.com"]).ok, false);
+});
+
+test("review fix: the site-host handler only answers when the request Host is that site", async () => {
+  const { hostMatches } = await import("./site-domains.ts");
+  assert.equal(hostMatches("acme.com", "acme.com"), true);
+  assert.equal(hostMatches("Acme.com:443", "acme.com"), true);
+  assert.equal(hostMatches("jontri.com", "acme.com"), false);
+  assert.equal(hostMatches(null, "acme.com"), false);
+  assert.equal(hostMatches("evil.com", "acme.com"), false);
+});
+
+test("review fix: a subdomain gets a CNAME for its own label, not apex records", () => {
+  assert.deepEqual(dnsRecords("book.mybiz.com"), [{ type: "CNAME", name: "book", value: "cname.vercel-dns.com" }]);
+  assert.deepEqual(dnsRecords("mybiz.co.uk").map((r) => r.type), ["A", "CNAME"]);
+  assert.deepEqual(dnsRecords("shop.mybiz.co.uk"), [{ type: "CNAME", name: "shop", value: "cname.vercel-dns.com" }]);
+});

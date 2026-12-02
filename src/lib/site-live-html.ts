@@ -1,7 +1,10 @@
 /** Turns a stored site page into the public live page, plus robots/sitemap/llms. Pure — no imports. */
 
-export const LIVE_CSP =
-  "default-src 'none'; script-src 'self' 'unsafe-inline' https://jontri.com; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src https: data:; connect-src https://jontri.com; form-action 'self'; base-uri 'none'; frame-ancestors 'none'";
+/** The chatbot script, its chat-window iframe and its API all come from the Jontri app origin. */
+export function liveCsp(appOrigin: string): string {
+  return `default-src 'none'; script-src 'self' 'unsafe-inline' ${appOrigin}; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src https: data:; connect-src ${appOrigin}; frame-src ${appOrigin}; form-action 'self'; base-uri 'none'; frame-ancestors 'none'`;
+}
+export const LIVE_CSP = liveCsp("https://jontri.com");
 
 const esc = (v: string) => v.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 const NOTE = "margin:0 0 16px;padding:12px 16px;border-radius:10px;font:600 15px/1.5 system-ui,sans-serif;";

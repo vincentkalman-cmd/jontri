@@ -37,3 +37,13 @@ test("safePagePath only allows same-site paths", () => {
   assert.equal(safePagePath("/services/drain-cleaning"), "/services/drain-cleaning");
   for (const bad of ["//evil.com", "https://evil.com", "/\\evil.com", "contact", "", null, "/a?x=1", "/a#b", "/" + "a".repeat(300)]) assert.equal(safePagePath(bad), "/", String(bad));
 });
+
+test("review fix: a lead is never silently lost", async () => {
+  const { leadRecipient, leadRedirect } = await import("./site-leads.ts");
+  assert.equal(leadRecipient("owner@biz.com", "vince@jontri.com"), "owner@biz.com");
+  assert.equal(leadRecipient(null, "vince@jontri.com"), "vince@jontri.com");
+  assert.equal(leadRecipient("", ""), null);
+  assert.equal(leadRedirect({ saved: true, emailed: false }), "1");
+  assert.equal(leadRedirect({ saved: false, emailed: true }), "1");
+  assert.equal(leadRedirect({ saved: false, emailed: false }), "0");
+});

@@ -39,3 +39,13 @@ export function safePagePath(v: unknown): string {
   if (typeof v !== "string" || v.length > 200) return "/";
   return /^\/(?![/\\])[a-z0-9\-/]*$/i.test(v) ? v : "/";
 }
+
+/** Who gets the new-message email: the business, or Jontri when the business has no email on file. */
+export function leadRecipient(contactEmail: string | null | undefined, ownerEmail: string | null | undefined): string | null {
+  return (contactEmail || "").trim() || (ownerEmail || "").trim() || null;
+}
+
+/** Tell the visitor it worked only if the message was saved or emailed. */
+export function leadRedirect(o: { saved: boolean; emailed: boolean }): "1" | "0" {
+  return o.saved || o.emailed ? "1" : "0";
+}

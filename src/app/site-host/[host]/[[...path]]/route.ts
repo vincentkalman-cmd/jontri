@@ -1,16 +1,23 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getLiveSiteByHost, getSitePage, getVersionMeta } from "@/lib/site-store";
-import { liveHtml, robotsTxt, sitemapXml, llmsTxt, LIVE_CSP } from "@/lib/site-live-html";
+import { liveHtml, robotsTxt, sitemapXml, llmsTxt, liveCsp } from "@/lib/site-live-html";
+import { hostMatches } from "@/lib/site-domains";
 import { createHash } from "node:crypto";
 import { rateLimit } from "@/lib/ratelimit";
 import { getSupabaseAdmin } from "@/lib/supabase";
 import { sendMail } from "@/lib/mailer";
-import { parseLead, safePagePath } from "@/lib/site-leads";
+import { parseLead, safePagePath, leadRecipient, leadRedirect } from "@/lib/site-leads";
 import { clientSiteLeadEmail } from "@/lib/lifecycle-emails";
 
 export const dynamic = "force-dynamic";
 
-const APP_ORIGIN = "https://jontri.com";
+const APP_ORIGIN = (() => {
+  try {
+    return new URL(process.env.NEXT_PUBLIC_SITE_URL || "https://jontri.com").origin;
+  } catch {
+    return "https://jontri.com";
+  }
+})();
 const base = () => (process.env.SITES_BASE_DOMAIN || "").trim().toLowerCase();
 const notFound = (slug?: string) =>
   new NextResponse("<!doctype html><title>Not found</title><p>Page not found.</p>", {
@@ -21,17 +28,19 @@ const cache = { "Cache-Control": "public, s-maxage=300, stale-while-revalidate=6
 
 type Ctx = { params: Promise<{ host: string; path?: string[] }> };
 
-async function resolve(ctx: Ctx) {
+async function resolve(request: NextRequest, ctx: Ctx) {
   const { host, path } = await ctx.params;
   const h = decodeURIComponent(host).toLowerCase();
   const segs = (path || []).map((s) => decodeURIComponent(s));
+  // Only answer for the host the visitor actually asked for (never a client site under jontri.com).
+  if (!hostMatches(request.headers.get("host"), h)) return { h, segs, site: null };
   const site = await getLiveSiteByHost(h, base());
   return { h, segs, site };
 }
 
 // Public client website (middleware rewrites non-Jontri hosts here).
 export async function GET(request: NextRequest, ctx: Ctx) {
-  const { segs, site } = await resolve(ctx);
+  const { segs, site } = await resolve(request, ctx);
   if (!site) return notFound();
   const p = "/" + segs.join("/");
   if (site.redirectTo) return NextResponse.redirect(`${site.redirectTo}${p === "/" ? "" : p}${request.nextUrl.search}`, 301);
@@ -51,13 +60,13 @@ export async function GET(request: NextRequest, ctx: Ctx) {
   const sentParam = request.nextUrl.searchParams.get("sent");
   const html = liveHtml(page.html, { host: site.canonicalHost, page: pagePath, appOrigin: APP_ORIGIN, sent: sentParam === "1" ? "ok" : sentParam === "0" ? "error" : undefined });
   return new NextResponse(html, {
-    headers: { ...head, "Content-Type": "text/html; charset=utf-8", "Content-Security-Policy": LIVE_CSP, ...(sentParam ? { "Cache-Control": "no-store" } : cache) },
+    headers: { ...head, "Content-Type": "text/html; charset=utf-8", "Content-Security-Policy": liveCsp(APP_ORIGIN), ...(sentParam ? { "Cache-Control": "no-store" } : cache) },
   });
 }
 
 // Contact form on a live client website: save the lead, email the business, send the visitor back.
 export async function POST(request: NextRequest, ctx: Ctx) {
-  const { segs, site } = await resolve(ctx);
+  const { segs, site } = await resolve(request, ctx);
   if (!site) return notFound();
   if ("/" + segs.join("/") !== "/_jontri/contact") return new NextResponse("Method not allowed", { status: 405 });
   const limited = rateLimit(request, { limit: 5, windowMs: 60 * 60_000 });
@@ -94,9 +103,12 @@ export async function POST(request: NextRequest, ctx: Ctx) {
     .select("id")
     .single();
   const { data: client } = await sb.from("clients").select("name, contact_email").eq("slug", site.slug).maybeSingle();
-  if (row && client?.contact_email) {
-    const sent = await sendMail({ to: client.contact_email as string, replyTo: r.lead.email || undefined, ...clientSiteLeadEmail({ business: client.name as string, lead: r.lead, host: site.canonicalHost }) });
-    if (sent) await sb.from("site_leads").update({ emailed_at: new Date().toISOString() }).eq("id", row.id);
+  // Email even if saving failed, and fall back to Jontri when the business has no email: a message is never silently lost.
+  const to = leadRecipient(client?.contact_email as string | null, process.env.OWNER_EMAIL || process.env.ZOHO_EMAIL);
+  let emailed = false;
+  if (to) {
+    emailed = await sendMail({ to, replyTo: r.lead.email || undefined, ...clientSiteLeadEmail({ business: (client?.name as string) || site.slug, lead: r.lead, host: site.canonicalHost }) });
+    if (emailed && row) await sb.from("site_leads").update({ emailed_at: new Date().toISOString() }).eq("id", row.id);
   }
-  return back("1");
+  return back(leadRedirect({ saved: Boolean(row), emailed }));
 }

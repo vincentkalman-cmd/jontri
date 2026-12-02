@@ -42,6 +42,15 @@ test("previewFormNote explains the form works once live", () => {
 test("LIVE_CSP is the agreed policy", () => {
   assert.equal(
     LIVE_CSP,
-    "default-src 'none'; script-src 'self' 'unsafe-inline' https://jontri.com; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src https: data:; connect-src https://jontri.com; form-action 'self'; base-uri 'none'; frame-ancestors 'none'",
+    "default-src 'none'; script-src 'self' 'unsafe-inline' https://jontri.com; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src https: data:; connect-src https://jontri.com; frame-src https://jontri.com; form-action 'self'; base-uri 'none'; frame-ancestors 'none'",
   );
+});
+
+test("review fix: the live CSP lets the Jontri chatbot open its chat window (frame) from the app origin", async () => {
+  const { liveCsp } = await import("./site-live-html.ts");
+  const csp = liveCsp("https://jontri.com");
+  assert.match(csp, /frame-src https:\/\/jontri\.com/);
+  assert.match(csp, /script-src 'self' 'unsafe-inline' https:\/\/jontri\.com/);
+  assert.match(csp, /connect-src https:\/\/jontri\.com/);
+  assert.match(liveCsp("https://staging.jontri.com"), /frame-src https:\/\/staging\.jontri\.com/);
 });

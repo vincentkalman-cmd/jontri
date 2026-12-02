@@ -24,14 +24,15 @@ async function call(method: string, path: string, body?: unknown): Promise<{ ok:
 }
 const errMsg = (d: Record<string, unknown>) => String(((d.error as Record<string, unknown>) || {}).message || "Vercel didn't accept the domain.");
 
-/** Add a domain to the jontri project (optionally as a redirect to another domain). "Already on this project" is success. */
-export async function addDomain(domain: string, redirectTo?: string): Promise<{ ok: boolean; error?: string }> {
+/** Add a domain to the jontri project (optionally as a redirect to another domain). Already on the project → { existed: true }. */
+export async function addDomain(domain: string, redirectTo?: string): Promise<{ ok: boolean; existed?: boolean; error?: string }> {
   if (!vercelConfigured()) return { ok: false, error: "Domain connection isn't set up yet." };
   const p = env().project;
   const r = await call("POST", `/v10/projects/${p}/domains`, { name: domain, ...(redirectTo ? { redirect: redirectTo, redirectStatusCode: 308 } : {}) });
   if (r.ok) return { ok: true };
+  // Already on this project: the caller decides whether this site may claim it.
   const existing = await call("GET", `/v9/projects/${p}/domains/${encodeURIComponent(domain)}`);
-  return existing.ok ? { ok: true } : { ok: false, error: errMsg(r.data) };
+  return existing.ok ? { ok: false, existed: true } : { ok: false, error: errMsg(r.data) };
 }
 
 /** Ask Vercel whether the domain is verified for the project and whether its DNS points at us. */

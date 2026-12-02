@@ -22,7 +22,7 @@ export function routeFor(host: string | null, pathname: string, extraAppHost?: s
   return { kind: "app" };
 }
 
-export function normalizeDomain(input: string, baseDomain?: string): { ok: true; domain: string } | { ok: false; error: string } {
+export function normalizeDomain(input: string, baseDomain?: string, reserved: string[] = []): { ok: true; domain: string } | { ok: false; error: string } {
   let s = (input || "").trim().toLowerCase();
   s = s.replace(/^[a-z][a-z0-9+.-]*:\/\//, "").split(/[/?#]/)[0].replace(/:\d+$/, "").replace(/\.$/, "").replace(/^www\./, "");
   if (!s) return { ok: false, error: "Type your domain, like yourbusiness.com." };
@@ -32,19 +32,82 @@ export function normalizeDomain(input: string, baseDomain?: string): { ok: true;
   if (labels.length < 2 || !/^[a-z]{2,63}$/.test(labels[labels.length - 1])) return { ok: false, error: "Add the ending of your domain, like .com." };
   if (s.length > 253 || labels.some((l) => !l || l.length > 63 || l.startsWith("-") || l.endsWith("-"))) return { ok: false, error: "That doesn't look like a domain. Check the spelling." };
   const base = (baseDomain || "").toLowerCase();
-  if (s === "jontri.com" || s.endsWith(".jontri.com") || s.endsWith(".vercel.app") || (base && (s === base || s.endsWith(`.${base}`)))) {
+  const taken = reserved.map((r) => bareHost(r).replace(/^www\./, ""));
+  if (s === "jontri.com" || s.endsWith(".jontri.com") || s.endsWith(".vercel.app") || (base && (s === base || s.endsWith(`.${base}`))) || taken.includes(s)) {
     return { ok: false, error: "That domain belongs to Jontri. Use your business's own domain." };
   }
   return { ok: true, domain: s };
 }
 
+// Common two-part endings, so shop.acme.co.uk is a subdomain but acme.co.uk is not.
+const TWO_PART = ["co.uk", "org.uk", "ac.uk", "gov.uk", "me.uk", "com.au", "net.au", "org.au", "co.nz", "com.br", "com.mx", "co.za", "co.jp", "co.in", "com.sg", "com.cn"];
+
+/** The registrable domain (what the client manages DNS for). */
+export function apexOf(domain: string): string {
+  const labels = domain.split(".");
+  const n = TWO_PART.includes(labels.slice(-2).join(".")) ? 3 : 2;
+  return labels.slice(-n).join(".");
+}
+export const isApex = (domain: string) => apexOf(domain) === domain;
+
+/** Records to add at the registrar. Apex: A + www CNAME. Subdomain: one CNAME for its own label. Names are relative to the apex. */
 export function dnsRecords(domain: string, verification: { type: string; domain: string; value: string }[] = []): { type: string; name: string; value: string }[] {
-  const rel = (fqdn: string) => (fqdn === domain ? "@" : fqdn.endsWith(`.${domain}`) ? fqdn.slice(0, -(domain.length + 1)) : fqdn);
-  return [
-    { type: "A", name: "@", value: "76.76.21.21" },
-    { type: "CNAME", name: "www", value: "cname.vercel-dns.com" },
-    ...verification.map((v) => ({ type: v.type, name: rel(v.domain), value: v.value })),
-  ];
+  const apex = apexOf(domain);
+  const rel = (fqdn: string) => (fqdn === apex ? "@" : fqdn.endsWith(`.${apex}`) ? fqdn.slice(0, -(apex.length + 1)) : fqdn);
+  const base =
+    domain === apex
+      ? [
+          { type: "A", name: "@", value: "76.76.21.21" },
+          { type: "CNAME", name: "www", value: "cname.vercel-dns.com" },
+        ]
+      : [{ type: "CNAME", name: rel(domain), value: "cname.vercel-dns.com" }];
+  return [...base, ...verification.map((v) => ({ type: v.type, name: rel(v.domain), value: v.value }))];
+}
+
+/** The site-host handler answers only when the request's Host really is that site (defence in depth behind middleware). */
+export function hostMatches(hostHeader: string | null, siteHost: string): boolean {
+  return Boolean(hostHeader) && bareHost(hostHeader as string) === siteHost;
+}
+
+/** Adding a domain that's already on Jontri's Vercel project is only fine if this site already owns it. */
+export function addOutcome(o: { posted: boolean; existsOnProject: boolean; mappedToThisSite: boolean }): "ok" | "taken" | "error" {
+  if (o.posted) return "ok";
+  if (o.existsOnProject) return o.mappedToThisSite ? "ok" : "taken";
+  return "error";
+}
+
+export type DomainRow = {
+  status: string;
+  live_version: number | null;
+  subdomain: string | null;
+  domain: string | null;
+  domain_status: "pending" | "verified" | "error" | null;
+  domain_error: string | null;
+  domain_live_at: string | null;
+  domain_verification: { type: string; domain: string; value: string }[] | null;
+};
+export type DomainView = {
+  siteStatus: string;
+  liveUrl: string | null;
+  domain: string | null;
+  status: "pending" | "verified" | "error" | null;
+  reason: string;
+  records: { type: string; name: string; value: string }[];
+  domainLive: boolean;
+};
+
+/** What the Connect-your-domain card shows, from the stored row (including Vercel's TXT verification records). */
+export function domainViewOf(r: DomainRow, base: string): DomainView {
+  const host = r.live_version === null ? null : r.domain && r.domain_status === "verified" ? r.domain : r.subdomain && base ? `${r.subdomain}.${base}` : null;
+  return {
+    siteStatus: r.status,
+    liveUrl: host ? `https://${host}` : null,
+    domain: r.domain,
+    status: r.domain_status,
+    reason: r.domain_error || "",
+    records: r.domain ? dnsRecords(r.domain, r.domain_verification || []) : [],
+    domainLive: Boolean(r.domain_live_at),
+  };
 }
 
 export function subdomainFor(name: string, taken: string[]): string {
