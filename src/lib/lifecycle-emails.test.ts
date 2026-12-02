@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
+  clientSiteLiveEmail,
   clientSiteLeadEmail,
   ownerNewSignupEmail,
   clientWelcomeEmail,
@@ -229,4 +230,12 @@ test("clientSiteLeadEmail escapes visitor input", () => {
   const e = clientSiteLeadEmail({ business: "Acme", host: "acme.com", lead: { name: "<b>Jane</b>", email: "j@x.co", phone: "", message: "<script>x</script>", extra: { "<i>k</i>": "v" } } });
   assert.doesNotMatch(e.html, /<script>|<b>Jane|<i>k/);
   assert.match(e.subject, /New message from your website: <b>Jane<\/b>/);
+});
+
+test("live emails mention the address and escape names", () => {
+  const e = clientSiteLiveEmail({ contactName: "<x>", business: "Acme & Co", url: "https://acme.jontrisites.com", onSubdomain: true, portalUrl: "https://jontri.com/p/t" });
+  assert.match(e.subject, /acme\.jontrisites\.com/);
+  assert.match(e.html, /Connect your domain/);
+  assert.doesNotMatch(e.html, /<x>/);
+  assert.doesNotMatch(clientSiteLiveEmail({ contactName: "", business: "A", url: "https://acme.com", onSubdomain: false, portalUrl: "u" }).html, /Connect your domain/);
 });

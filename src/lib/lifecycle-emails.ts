@@ -124,7 +124,7 @@ export function ownerWeeklyDigestEmail(p: { weekStart: string; healthy: number; 
 }
 
 export function ownerSiteApprovedEmail(p: { business: string; dashboardUrl: string }) {
-  return { subject: subj(`${p.business} approved their website`), html: shell(`${esc(p.business)} approved their website`, `<p>Next: connect their domain (coming in the next build).</p>
+  return { subject: subj(`${p.business} approved their website`), html: shell(`${esc(p.business)} approved their website`, `<p>It goes live automatically. You'll get a note with the link.</p>
 ${button(p.dashboardUrl, "Open the dashboard")}`) };
 }
 
@@ -394,4 +394,53 @@ ${p.lead.message ? `<blockquote style="border-left:3px solid #35e0c2;margin:12px
 <p style="color:#7a756d">Sent from the contact form on ${esc(p.host)}.${p.lead.email ? " Reply to this email to answer them directly." : ""}</p>`,
     ),
   };
+}
+
+const bareUrl = (u: string) => u.replace(/^https:\/\//, "");
+
+export function clientSiteLiveEmail(p: { contactName: string; business: string; url: string; onSubdomain: boolean; portalUrl: string }) {
+  return {
+    subject: subj(`Your new website is live: ${bareUrl(p.url)}`),
+    html: shell(
+      "Your website is live",
+      `<p>Hi ${esc(p.contactName || "there")},</p>
+<p>${esc(p.business)}'s new website is live at <a href="${esc(p.url)}">${esc(bareUrl(p.url))}</a>. Messages from its contact form come straight to this email address.</p>
+${p.onSubdomain ? "<p>Want it on your own domain? Open your portal and use <strong>Connect your domain</strong>. It takes two DNS records.</p>" : ""}
+${button(p.portalUrl, "Open your portal")}`,
+    ),
+  };
+}
+
+export function clientDomainConnectedEmail(p: { business: string; url: string; portalUrl: string }) {
+  return {
+    subject: subj(`Your domain is connected: ${bareUrl(p.url)}`),
+    html: shell(
+      "Your domain is connected",
+      `<p>${esc(p.business)}'s website now shows at <a href="${esc(p.url)}">${esc(bareUrl(p.url))}</a>. Any old Jontri link forwards there automatically.</p>
+${button(p.portalUrl, "Open your portal")}`,
+    ),
+  };
+}
+
+export function clientSiteChangesLiveEmail(p: { business: string; url: string }) {
+  return {
+    subject: subj("Your website changes are live"),
+    html: shell("Your changes are live", `<p>The changes you approved for ${esc(p.business)} are now on <a href="${esc(p.url)}">${esc(bareUrl(p.url))}</a>.</p>`),
+  };
+}
+
+export function clientDnsNudgeEmail(p: { business: string; domain: string; portalUrl: string }) {
+  return {
+    subject: subj(`One step left to put ${p.domain} live`),
+    html: shell(
+      "Your domain is almost connected",
+      `<p>We're still waiting for ${esc(p.domain)}'s DNS to point to your new ${esc(p.business)} website. Open your portal for the two records to add. Your registrar's help page or support line can add them for you in a few minutes.</p>
+${button(p.portalUrl, "See the DNS records")}`,
+    ),
+  };
+}
+
+export function ownerSiteLiveEmail(p: { business: string; url: string; kind: "live" | "domain" | "changes" }) {
+  const what = { live: "is live", domain: "is live on their own domain", changes: "changes are live" }[p.kind];
+  return { subject: subj(`${p.business}'s website ${what}`), html: shell(`${esc(p.business)}'s website ${what}`, `<p><a href="${esc(p.url)}">${esc(p.url)}</a></p>`) };
 }

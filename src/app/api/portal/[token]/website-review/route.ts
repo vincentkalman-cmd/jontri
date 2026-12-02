@@ -6,6 +6,7 @@ import { isPortalTokenFormat } from "@/lib/lifecycle";
 import { appendInstruction, type Svc } from "@/lib/review";
 import { ownerSiteApprovedEmail, ownerSiteChangesEmail } from "@/lib/lifecycle-emails";
 import { runClientSetup } from "@/lib/client-setup";
+import { goLive } from "@/lib/site-live";
 
 export const maxDuration = 300;
 
@@ -30,6 +31,10 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
   if (action === "approve") {
     await sb.from("sites").update({ status: "client_approved", updated_at: now }).eq("slug", client.slug).eq("status", "client_review");
     if (owner) await sendMail({ to: owner, ...ownerSiteApprovedEmail({ business: client.name, dashboardUrl: `${origin}/dashboard` }) });
+    // Live on the free subdomain right away (or the client's domain if it's already connected).
+    after(async () => {
+      await goLive(client.slug, origin);
+    });
     return NextResponse.json({ siteStatus: "client_approved" });
   }
 
