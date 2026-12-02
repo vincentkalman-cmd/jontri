@@ -95,3 +95,30 @@ export function alertCards(
       problems: (r.checks || []).filter((c) => c.ok === false).map((c) => `${c.name}: ${c.detail}`),
     }));
 }
+
+export function liveSiteCheck(host: string, slug: string, r: { ok: boolean; status: number; siteHeader: string | null; https: boolean }): Check {
+  const name = "Website loads";
+  if (!r.ok) return { service: "website", name, ok: false, detail: `Couldn't load ${host}` };
+  if (r.status >= 400) return { service: "website", name, ok: false, detail: `${host} returned an error page (${r.status})` };
+  if (!r.https) return { service: "website", name, ok: false, detail: `${host} isn't loading over HTTPS` };
+  if (r.siteHeader !== slug) return { service: "website", name, ok: false, detail: `${host} isn't showing your Jontri website (it may point somewhere else now)` };
+  return { service: "website", name, ok: true, detail: `${host} is up` };
+}
+
+export function domainPointsCheck(domain: string, state: { status: string; reason: string } | null): Check {
+  const name = "Domain points to us";
+  if (!state) return { service: "website", name, ok: null, detail: "Couldn't check the domain this week" };
+  if (state.status === "verified") return { service: "website", name, ok: true, detail: `${domain} points to Jontri` };
+  return { service: "website", name, ok: false, detail: `${domain}: ${state.reason || "DNS changed."} Records: A @ → 76.76.21.21, CNAME www → cname.vercel-dns.com` };
+}
+
+export function formPresent(html: string): boolean {
+  return /<form\b[^>]*action="\/_jontri\/contact"/i.test(html);
+}
+
+export function formCheck(slug: string, hasForm: boolean, endpoint: { status: number; siteHeader: string | null } | null): Check {
+  const name = "Contact form works";
+  if (!hasForm) return { service: "website", name, ok: false, detail: "No working contact form on the home or contact page" };
+  if (!endpoint || endpoint.siteHeader !== slug || endpoint.status !== 405) return { service: "website", name, ok: false, detail: "The form's handler didn't answer" };
+  return { service: "website", name, ok: true, detail: "Form posts to Jontri" };
+}

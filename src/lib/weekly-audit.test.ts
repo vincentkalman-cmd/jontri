@@ -1,7 +1,7 @@
 // src/lib/weekly-audit.test.ts
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { weekStart, voiceCallStats, voiceCallsHealthy, scoreDrops, embedPresent, numberLinked, auditStatus, shouldSendSummary, alertCards, isNewConversation, callsCheck, siteCheck } from "./weekly-audit.ts";
+import { weekStart, voiceCallStats, voiceCallsHealthy, scoreDrops, embedPresent, numberLinked, auditStatus, shouldSendSummary, alertCards, isNewConversation, callsCheck, siteCheck, liveSiteCheck, domainPointsCheck, formCheck, formPresent } from "./weekly-audit.ts";
 
 test("week start is the Monday (UTC) of the current week", () => {
   assert.equal(weekStart(Date.parse("2026-11-30T14:00:00Z")), "2026-11-30"); // Monday
@@ -121,4 +121,24 @@ test("alerts: only each client's newest week; an older unresolved week is supers
     {},
   );
   assert.deepEqual(cards.map((c) => [c.slug, c.weekStart]), [["b", "2026-11-30"]]);
+});
+
+test("liveSiteCheck: our site over HTTPS passes; parked or moved fails", () => {
+  assert.equal(liveSiteCheck("acme.com", "acme", { ok: true, status: 200, siteHeader: "acme", https: true }).ok, true);
+  assert.match(liveSiteCheck("acme.com", "acme", { ok: true, status: 200, siteHeader: null, https: true }).detail, /isn't showing your Jontri website/);
+  assert.equal(liveSiteCheck("acme.com", "acme", { ok: false, status: 0, siteHeader: null, https: true }).ok, false);
+  assert.equal(liveSiteCheck("acme.com", "acme", { ok: true, status: 500, siteHeader: "acme", https: true }).ok, false);
+  assert.equal(liveSiteCheck("acme.com", "acme", { ok: true, status: 200, siteHeader: "acme", https: false }).ok, false);
+  assert.equal(liveSiteCheck("acme.com", "acme", { ok: true, status: 200, siteHeader: "acme", https: true }).service, "website");
+});
+
+test("domainPointsCheck and formCheck", () => {
+  assert.equal(domainPointsCheck("acme.com", { status: "verified", reason: "" }).ok, true);
+  assert.match(domainPointsCheck("acme.com", { status: "pending", reason: "Your DNS doesn't point to us yet." }).detail, /A @ → 76\.76\.21\.21/);
+  assert.equal(domainPointsCheck("acme.com", null).ok, null);
+  assert.equal(formCheck("acme", true, { status: 405, siteHeader: "acme" }).ok, true);
+  assert.equal(formCheck("acme", false, { status: 405, siteHeader: "acme" }).ok, false);
+  assert.equal(formCheck("acme", true, null).ok, false);
+  assert.equal(formPresent('<form action="/_jontri/contact" method="post">'), true);
+  assert.equal(formPresent('<form action="#">'), false);
 });

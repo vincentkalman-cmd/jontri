@@ -10,7 +10,10 @@ import { isVisibleToClient, type Svc } from "@/lib/review";
 import { clientWeeklySummaryEmail, ownerWeeklyDigestEmail } from "@/lib/lifecycle-emails";
 import {
   weekStart, voiceCallStats, scoreDrops, embedPresent, numberLinked, auditStatus, shouldSendSummary, alertCards, callsCheck, siteCheck, type Check, type VapiCall,
+  liveSiteCheck, domainPointsCheck, formCheck, formPresent,
 } from "@/lib/weekly-audit";
+import { liveHost } from "@/lib/site-live-rules";
+import { checkDomain } from "@/lib/vercel-domains";
 
 type Obj = Record<string, unknown>;
 const str = (v: unknown) => (typeof v === "string" ? v.trim() : "");
@@ -37,6 +40,9 @@ export async function auditClient(slug: string, origin: string, opts: { send: bo
   const config = (cfgRow?.config || {}) as Record<string, Obj>;
   const services = (client.services || {}) as Record<string, Svc>;
   const has = (k: string) => Boolean(services[k]) && isVisibleToClient(services[k]);
+  // A Jontri-hosted live website: audit it instead of the client's old site.
+  const { data: liveSite } = await sb.from("sites").select("subdomain, domain, domain_status, live_version").eq("slug", slug).maybeSingle();
+  const host = liveSite && liveSite.live_version !== null ? liveHost(liveSite, (process.env.SITES_BASE_DOMAIN || "").trim().toLowerCase()) : null;
   const week = weekStart(Date.now());
   const since = new Date(Date.now() - 7 * 86_400_000).toISOString();
   const { data: prevRow } = await sb.from("weekly_audits").select("summary").eq("slug", slug).lt("week_start", week).order("week_start", { ascending: false }).limit(1).maybeSingle();
@@ -56,8 +62,9 @@ export async function auditClient(slug: string, origin: string, opts: { send: bo
       ).catch(() => "");
       checks.push({ service: "chatbot", name: "Chatbot answers questions", ok: Boolean(reply), detail: reply ? "Answered a test question" : "No reply to a test question" });
 
-      const site = normalizeUserUrl(str(config.chatbot?.websiteUrl));
-      if (!site) checks.push({ service: "chatbot", name: "Chatbot code on website", ok: null, detail: "No website on file" });
+      const site = host ? null : normalizeUserUrl(str(config.chatbot?.websiteUrl));
+      if (host) checks.push({ service: "chatbot", name: "Chatbot code on website", ok: true, detail: "Built into your Jontri website" });
+      else if (!site) checks.push({ service: "chatbot", name: "Chatbot code on website", ok: null, detail: "No website on file" });
       else {
         const found = await withRetry(async () => embedPresent((await safeFetchPage(site)).html, slug), (v) => v).catch(() => false);
         checks.push({ service: "chatbot", name: "Chatbot code on website", ok: found, detail: found ? `Found on ${site.hostname}` : `Not found on ${site.hostname}` });
@@ -92,7 +99,7 @@ export async function auditClient(slug: string, origin: string, opts: { send: bo
     }
 
     if (has("seo-audit")) {
-      const site = normalizeUserUrl(str(config["seo-audit"]?.websiteUrl));
+      const site = host ? new URL(`https://${host}/`) : normalizeUserUrl(str(config["seo-audit"]?.websiteUrl));
       if (!site) checks.push({ service: "seo-audit", name: "Website scores", ok: null, detail: "No website on file" });
       else {
         const page = await withRetry(() => safeFetchPage(site), (p) => p.status < 400).catch(() => null);
@@ -107,6 +114,25 @@ export async function auditClient(slug: string, origin: string, opts: { send: bo
           summary.prevScores = prevScores || null;
         }
       }
+    }
+
+    if (host && liveSite) {
+      const load = async (path: string) => {
+        const r = await fetch(`https://${host}${path}`, { redirect: "follow", signal: AbortSignal.timeout(20_000) });
+        return { ok: true, status: r.status, siteHeader: r.headers.get("x-jontri-site"), https: r.url.startsWith("https://"), html: await r.text() };
+      };
+      const home = await withRetry(() => load("/"), (v) => v.status < 400 && v.siteHeader === slug).catch(() => ({ ok: false, status: 0, siteHeader: null, https: true, html: "" }));
+      checks.push(liveSiteCheck(host, slug, home));
+      if (liveSite.domain && host === liveSite.domain) {
+        const d = await checkDomain(liveSite.domain);
+        checks.push(domainPointsCheck(liveSite.domain, d.ok ? d.state : null));
+      }
+      // The AI puts the form on the contact page; accept it there or on the home page.
+      const contact = formPresent(home.html) ? null : await load("/contact").catch(() => null);
+      const ep = await fetch(`https://${host}/_jontri/contact`, { signal: AbortSignal.timeout(15_000) })
+        .then((r) => ({ status: r.status, siteHeader: r.headers.get("x-jontri-site") }))
+        .catch(() => null);
+      checks.push(formCheck(slug, formPresent(home.html) || formPresent(contact?.html || ""), ep));
     }
   } catch (e) {
     checks.push({ service: "audit", name: "Audit couldn't run", ok: false, detail: e instanceof Error ? e.message.slice(0, 200) : "Unknown error" });
