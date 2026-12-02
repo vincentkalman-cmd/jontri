@@ -13,6 +13,8 @@ import { ScheduleEditor } from "@/components/ScheduleEditor";
 import { ForwardingHelp } from "../ForwardingHelp";
 import { PhoneChoice } from "../PhoneChoice";
 import { WebsiteReview } from "../WebsiteReview";
+import { DomainCard } from "@/components/app/DomainCard";
+import type { DomainView } from "@/lib/site-domain-actions";
 
 const SCORE_LABELS: Record<string, string> = { seo: "Google SEO", ai: "AI search", speed: "Speed & mobile", trust: "Trust signals" };
 
@@ -52,6 +54,7 @@ type Props = {
   scheduleFallback: string;
   businessPhone: string;
   mode: "status" | "full";
+  domain?: DomainView | null;
 };
 
 /** "Your AI crew": one compact status row per service, or the full cards with scores, setup and review. */
@@ -186,6 +189,9 @@ export function CrewSection(p: Props) {
                 )}
 
                 {key === "website" && svc.visible && svc.previewUrl && <WebsiteReview token={p.token} previewUrl={svc.previewUrl} siteStatus={svc.siteStatus || ""} />}
+                {key === "website" && p.domain && (p.domain.siteStatus === "client_approved" || p.domain.liveUrl) && (
+                  <DomainCard view={p.domain} base={`/api/portal/${p.token}/domain`} canChange={false} />
+                )}
                 {key === "website" && !svc.visible && svc.siteStatus === "changes" && (
                   <p className="mt-3 text-sm text-text-secondary" role="status">
                     We&apos;re making your changes. We&apos;ll email you when the new version is ready.

@@ -18,6 +18,9 @@ import { NeedsSection } from "./sections/NeedsSection";
 import { TryItSection } from "./sections/TryItSection";
 import { CrewSection } from "./sections/CrewSection";
 import { FeedbackSection } from "./sections/FeedbackSection";
+import type { DomainView } from "@/lib/site-domain-actions";
+import type { PortalLead } from "./page";
+import { relativeDays } from "@/lib/app-format";
 
 interface Props {
   token: string;
@@ -38,6 +41,7 @@ interface Props {
   needsWebsite: boolean;
   signedIn: boolean;
   week: { chats: number; calls: number };
+  site: { domain: DomainView | null; leads: PortalLead[]; leadsThisWeek: number; at: number };
 }
 
 const welcomeKey = (slug: string) => `jontri_portal_welcome_${slug}`;
@@ -95,7 +99,7 @@ export function PortalView(p: Props) {
   const current = portalStep({ stage, billingStatus: p.billing.status, needsOpen, seenWelcome });
   const steps = stepStates(current);
   const shown = viewing && steps.find((s) => s.key === viewing)?.state === "done" ? viewing : current;
-  const crewProps = { token: p.token, services: p.services, schedule: p.schedule, scheduleFallback: p.scheduleFallback, businessPhone: p.businessPhone };
+  const crewProps = { token: p.token, services: p.services, schedule: p.schedule, scheduleFallback: p.scheduleFallback, businessPhone: p.businessPhone, domain: p.site.domain };
   const kickoff = (stage === "signed_up" || stage === "kickoff" || stage === "proposal") && (
     <a href={p.bookingUrl} target="_blank" rel="noopener noreferrer" className={appGhostBtn}>
       <LuCalendar size={16} aria-hidden /> Book your kickoff call
@@ -158,10 +162,27 @@ export function PortalView(p: Props) {
                 Your services are paused. Reply to any Jontri email to restart.
               </p>
             )}
-            <div className="grid grid-cols-2 gap-4">
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
               <Stat label="Chats this week" value={p.week.chats} />
               <Stat label="Calls this week" value={p.week.calls} />
+              <Stat label="Messages this week" value={p.site.leadsThisWeek} />
             </div>
+            {p.site.leads.length > 0 && (
+              <section aria-labelledby="leads-h" className={`${appCard} p-5`}>
+                <h2 id="leads-h" className="font-display text-xl font-bold text-text-primary">Messages from your website</h2>
+                <ul className="mt-2 divide-y divide-white/[.05]">
+                  {p.site.leads.map((l) => (
+                    <li key={l.id} className="py-3 text-sm">
+                      <p className="text-text-primary">
+                        {l.name || "Someone"} <span className="text-text-muted">· {relativeDays(l.created_at, p.site.at)}</span>
+                      </p>
+                      {(l.email || l.phone) && <p className="text-text-secondary">{[l.email, l.phone].filter(Boolean).join(" · ")}</p>}
+                      {l.message && <p className="mt-1 line-clamp-2 text-text-secondary">{l.message}</p>}
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            )}
             <CrewSection {...crewProps} mode="status" />
             <FeedbackSection token={p.token} stage={stage} onStage={setStage} />
           </>

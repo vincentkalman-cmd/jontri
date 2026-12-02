@@ -4,6 +4,7 @@ import { useState } from "react";
 import type { Client } from "./ClientList";
 import ClientWorkPanel from "./ClientWorkPanel";
 import BillingControls from "./BillingControls";
+import { SitePanel } from "./SitePanel";
 import { portalUrl } from "@/lib/lifecycle";
 
 interface ClientDetailProps {
@@ -145,6 +146,7 @@ export default function ClientDetail({
           <>
             <BillingControls key={`billing-${client.slug}`} client={client} onUpdated={onUpdated} />
             <ClientWorkPanel key={client.slug} client={client} onUpdated={onUpdated} />
+            <SitePanel key={`site-${client.slug}`} slug={client.slug} />
           </>
         )}
 

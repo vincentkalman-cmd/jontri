@@ -11,6 +11,7 @@ import { PortalView } from "./PortalView";
 import { isBillingStatus } from "@/lib/billing";
 import { missingWebsiteServices, type Svc } from "@/lib/review";
 import { conversationsThisWeek, type AuditRow } from "@/lib/dashboard-home";
+import { siteDomainView, type DomainView } from "@/lib/site-domain-actions";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Your Jontri portal", robots: { index: false, follow: false }, referrer: "no-referrer" };
@@ -25,6 +26,21 @@ async function loadWeek(slug: string): Promise<{ chats: number; calls: number }>
     supabase.from("weekly_audits").select("slug, week_start, checks").eq("slug", slug).gte("week_start", since35),
   ]);
   return conversationsThisWeek(chats || 0, (auditRows || []) as AuditRow[]);
+}
+
+export type PortalLead = { id: number; name: string | null; email: string | null; phone: string | null; message: string | null; created_at: string };
+
+/** The client's live-site domain card and their latest website messages. */
+async function loadSite(slug: string): Promise<{ domain: DomainView | null; leads: PortalLead[]; leadsThisWeek: number; at: number }> {
+  const supabase = getSupabaseAdmin();
+  const now = Date.now();
+  const since7 = new Date(now - 7 * 86_400_000).toISOString();
+  const [domain, { data: leads }, { count }] = await Promise.all([
+    siteDomainView(slug),
+    supabase.from("site_leads").select("id, name, email, phone, message, created_at").eq("slug", slug).order("created_at", { ascending: false }).limit(10),
+    supabase.from("site_leads").select("id", { count: "exact", head: true }).eq("slug", slug).gte("created_at", since7),
+  ]);
+  return { domain, leads: (leads || []) as PortalLead[], leadsThisWeek: count || 0, at: now };
 }
 
 export default async function PortalPage({ params, searchParams }: { params: Promise<{ token: string }>; searchParams: Promise<Record<string, string | string[] | undefined>> }) {
@@ -57,11 +73,12 @@ export default async function PortalPage({ params, searchParams }: { params: Pro
   const chatCfg = (config.chatbot || {}) as Record<string, unknown>;
   const chatColor = typeof chatCfg.primaryColor === "string" && /^#[0-9a-fA-F]{3,8}$/.test(chatCfg.primaryColor) ? chatCfg.primaryColor : "#35E0C2";
 
-  const week = await loadWeek(client.slug);
+  const [week, site] = await Promise.all([loadWeek(client.slug), loadSite(client.slug)]);
 
   return (
     <PortalView
       week={week}
+      site={site}
       token={token}
       name={client.name}
       industry={client.industry || ""}
