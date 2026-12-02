@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { getSiteByToken, getSitePage } from "@/lib/site-store";
 import { previewVersion } from "@/lib/site-plan";
+import { previewFormNote } from "@/lib/site-live-html";
 
 export const dynamic = "force-dynamic";
 
@@ -16,6 +17,6 @@ export async function GET(_req: Request, { params }: { params: Promise<{ token: 
   const page = await getSitePage(site.slug, version, pagePath === "/" ? "/" : pagePath.replace(/\/+$/, ""));
   if (!page) return notFound();
   // Keep navigation inside the preview: "/about" -> "/site-preview/<token>/raw/about".
-  const html = page.html.replace(/href="\/(?!\/)([^"]*)"/g, (_m, p: string) => `href="/site-preview/${token}/raw/${p}"`);
+  const html = previewFormNote(page.html).replace(/href="\/(?!\/)([^"]*)"/g, (_m, p: string) => `href="/site-preview/${token}/raw/${p}"`);
   return new NextResponse(html, { headers: { "Content-Type": "text/html; charset=utf-8", "Content-Security-Policy": CSP, "X-Robots-Tag": "noindex, nofollow", "Referrer-Policy": "no-referrer", "Cache-Control": "no-store" } });
 }
